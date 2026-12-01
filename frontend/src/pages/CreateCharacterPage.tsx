@@ -1,0 +1,206 @@
+import { ImagePlus, X } from 'lucide-react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+
+import { api, type Theme } from '../lib/api'
+import { THEME_OPTIONS } from '../lib/characterAssets'
+
+const MAX_IMAGES = 3
+const MAX_MB = 10
+const PERSONALITY_EXAMPLES = ['다정하고 차분함', '장난기 많고 밝음', '무뚝뚝하지만 챙겨 줌', '존댓말을 쓰는 선배']
+
+export default function CreateCharacterPage() {
+  const navigate = useNavigate()
+  const [files, setFiles] = useState<File[]>([])
+  const [name, setName] = useState('')
+  const [personality, setPersonality] = useState('')
+  const [theme, setTheme] = useState<Theme>('my-room')
+  const [rights, setRights] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [dragging, setDragging] = useState(false)
+
+  const previews = useMemo(() => files.map((file) => URL.createObjectURL(file)), [files])
+  useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews])
+
+  const addFiles = (incoming: FileList | null) => {
+    if (!incoming) return
+    const images = [...incoming].filter((file) => file.type.startsWith('image/'))
+    const tooBig = images.find((file) => file.size > MAX_MB * 1024 * 1024)
+    if (tooBig) {
+      setError(`${tooBig.name} 파일이 ${MAX_MB}MB보다 커요.`)
+      return
+    }
+    setError(null)
+    setFiles((prev) => [...prev, ...images].slice(0, MAX_IMAGES))
+  }
+
+  const canSubmit = files.length > 0 && name.trim().length > 0 && rights && !submitting
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!canSubmit) return
+    setSubmitting(true)
+    setError(null)
+
+    const form = new FormData()
+    files.forEach((file) => form.append('images', file))
+    form.append('name', name.trim())
+    form.append('personality', personality.trim())
+    form.append('theme', theme)
+    form.append('rights_confirmed', 'true')
+
+    try {
+      const created = await api.createCharacter(form)
+      await api.startGeneration(created.id)
+      navigate(`/characters/${created.id}`)
+    } catch (caught) {
+      setError((caught as Error).message)
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <section className="page create">
+      <Link to="/" className="back-link">
+        내 캐릭터로 돌아가기
+      </Link>
+      <h1>새 캐릭터 만들기</h1>
+      <p className="muted">
+        캐릭터 이미지를 올리면 생김새를 분석해서 책상 앞에서 같이 공부하는 피규어 캐릭터로 만들어 드려요.
+      </p>
+
+      <form className="create-form" onSubmit={submit}>
+        <fieldset className="form-section">
+          <legend>
+            캐릭터 이미지 <span className="muted">최대 {MAX_IMAGES}장</span>
+          </legend>
+          <div
+            className={`dropzone ${dragging ? 'is-dragging' : ''}`}
+            onDragOver={(event) => {
+              event.preventDefault()
+              setDragging(true)
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault()
+              setDragging(false)
+              addFiles(event.dataTransfer.files)
+            }}
+          >
+            {previews.map((url, index) => (
+              <figure key={url} className="dropzone-preview">
+                <img src={url} alt={`업로드한 이미지 ${index + 1}`} />
+                <button
+                  type="button"
+                  className="dropzone-remove"
+                  onClick={() => setFiles((prev) => prev.filter((_, i) => i !== index))}
+                  aria-label="이미지 빼기"
+                >
+                  <X size={14} />
+                </button>
+              </figure>
+            ))}
+            {files.length < MAX_IMAGES && (
+              <label className="dropzone-add">
+                <ImagePlus size={26} />
+                <span>이미지 추가</span>
+                <small>PNG, JPG, WEBP</small>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  multiple
+                  onChange={(event) => {
+                    addFiles(event.target.files)
+                    event.target.value = ''
+                  }}
+                />
+              </label>
+            )}
+          </div>
+          <p className="field-hint">정면이 잘 보이는 전신 이미지일수록 결과가 좋아요. 배경이 단순하면 더 좋아요.</p>
+        </fieldset>
+
+        <fieldset className="form-section">
+          <legend>이름</legend>
+          <input
+            className="text-input"
+            value={name}
+            maxLength={40}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="예: 귤이"
+            required
+          />
+        </fieldset>
+
+        <fieldset className="form-section">
+          <legend>
+            성격과 말투 <span className="muted">선택</span>
+          </legend>
+          <textarea
+            className="text-input"
+            rows={3}
+            maxLength={500}
+            value={personality}
+            onChange={(event) => setPersonality(event.target.value)}
+            placeholder="캐릭터가 어떤 말투로 응원해 주면 좋을지 적어 주세요."
+          />
+          <div className="chip-row">
+            {PERSONALITY_EXAMPLES.map((example) => (
+              <button
+                key={example}
+                type="button"
+                className="chip"
+                onClick={() => setPersonality((prev) => (prev ? `${prev}, ${example}` : example))}
+              >
+                {example}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="form-section">
+          <legend>공부할 장소</legend>
+          <div className="theme-grid" role="radiogroup">
+            {THEME_OPTIONS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                role="radio"
+                aria-checked={theme === option.id}
+                className={`theme-option ${theme === option.id ? 'is-active' : ''}`}
+                onClick={() => setTheme(option.id)}
+              >
+                <span className="theme-swatch" aria-hidden="true">
+                  {option.colors.map((color) => (
+                    <span key={color} style={{ background: color }} />
+                  ))}
+                </span>
+                <strong>{option.label}</strong>
+                <span>{option.hint}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="form-section rights">
+          <label className="toggle-field">
+            <input type="checkbox" checked={rights} onChange={(event) => setRights(event.target.checked)} />
+            <span>직접 만들었거나 사용할 권리가 있는 이미지예요.</span>
+          </label>
+          <p className="field-hint">
+            다른 작품의 캐릭터나 실존 인물 사진은 올리지 말아 주세요. 만든 결과물은 나만 볼 수 있어요.
+          </p>
+        </fieldset>
+
+        {error && <p className="notice is-error">{error}</p>}
+
+        <div className="form-actions">
+          <button type="submit" className="button-primary" disabled={!canSubmit}>
+            {submitting ? '업로드하는 중' : '캐릭터 만들기 시작'}
+          </button>
+        </div>
+      </form>
+    </section>
+  )
+}

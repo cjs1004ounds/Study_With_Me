@@ -18,6 +18,7 @@ import { josa } from '../lib/korean'
 import { restTipAt } from '../lib/restTips'
 import { addSession, listSessions, secondsOnDay, streakDays } from '../lib/sessions'
 import { DEFAULT_SETTINGS, type StudySettings } from '../lib/studySettings'
+import { syncSessions } from '../lib/sync'
 import { PHASE_LABEL, formatClock, formatDuration, type PhaseEndEvent } from '../lib/timer'
 import '../styles/study.css'
 
@@ -68,6 +69,7 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
         completed: event.reason === 'completed',
       })
       setSessions(listSessions())
+      void syncSessions()
     },
     [character.id],
   )

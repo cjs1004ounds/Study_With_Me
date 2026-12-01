@@ -32,7 +32,7 @@ def dominant_colors(image_bytes: bytes, count: int = 3) -> list[str]:
             continue
         brightness = (r + g + b) / 3
         spread = max(r, g, b) - min(r, g, b)
-        if brightness > 235 or brightness < 25:
+        if brightness > 235 or brightness < 50:
             continue
         if spread < 12 and brightness > 200:
             continue

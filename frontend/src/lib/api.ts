@@ -1,0 +1,183 @@
+/** 백엔드 API 호출 */
+
+export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:8000'
+
+const CLIENT_ID_KEY = 'swm.clientId'
+
+/** 로그인 기능이 생기기 전까지 브라우저마다 하나씩 쓰는 익명 id */
+export function getClientId(): string {
+  try {
+    let id = window.localStorage.getItem(CLIENT_ID_KEY)
+    if (!id) {
+      id = crypto.randomUUID()
+      window.localStorage.setItem(CLIENT_ID_KEY, id)
+    }
+    return id
+  } catch {
+    return 'local'
+  }
+}
+
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+  headers.set('X-Client-Id', getClientId())
+  if (init.body && !(init.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  let response: Response
+  try {
+    response = await fetch(`${API_URL}${path}`, { ...init, headers })
+  } catch {
+    throw new ApiError(0, '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.')
+  }
+
+  if (!response.ok) {
+    let message = '요청을 처리하지 못했습니다.'
+    try {
+      const body = await response.json()
+      if (typeof body.detail === 'string') message = body.detail
+      else if (Array.isArray(body.detail)) message = '입력한 내용을 다시 확인해 주세요.'
+    } catch {
+      // 본문이 JSON이 아닌 경우 기본 문구를 쓴다.
+    }
+    throw new ApiError(response.status, message)
+  }
+
+  if (response.status === 204) return undefined as T
+  return (await response.json()) as T
+}
+
+export type CharacterStatus =
+  | 'draft'
+  | 'analyzing'
+  | 'review_profile'
+  | 'generating_figure'
+  | 'pick_figure'
+  | 'generating_loops'
+  | 'review_loops'
+  | 'ready'
+  | 'failed'
+
+export type Theme = 'my-room' | 'classroom' | 'cafe' | 'library'
+
+export interface Asset {
+  id: string
+  type: 'source' | 'figure' | 'icon' | 'study_loop' | 'break_loop' | 'poster'
+  url: string
+  content_type: string
+  selected: boolean
+  meta: Record<string, unknown> | null
+}
+
+export interface Job {
+  id: string
+  step: 'analyze' | 'figure' | 'loops'
+  status: 'queued' | 'running' | 'done' | 'failed'
+  progress: number
+  error: string | null
+  created_at: string
+  started_at: string | null
+  finished_at: string | null
+}
+
+export interface ProfileLines {
+  start: string[]
+  rest: string[]
+  resume: string[]
+  finish: string[]
+}
+
+export interface CharacterProfile {
+  summary: string
+  appearance: string[]
+  palette: { primary: string; secondary: string; accent: string }
+  personality_keywords: string[]
+  speech_style: string
+  props: string[]
+  lines: ProfileLines
+  image_prompt: string
+}
+
+export interface CharacterSummary {
+  id: string
+  name: string
+  theme: Theme
+  status: CharacterStatus
+  icon_url: string | null
+  poster_url: string | null
+  created_at: string
+}
+
+export interface CharacterDetail extends CharacterSummary {
+  personality: string
+  profile: CharacterProfile | null
+  error: string | null
+  assets: Asset[]
+  jobs: Job[]
+}
+
+export interface StatsResponse {
+  timezone: string
+  today_seconds: number
+  total_seconds: number
+  session_count: number
+  streak_days: number
+  daily: { date: string; focus_seconds: number }[]
+  by_character: { character_id: string; focus_seconds: number }[]
+}
+
+export const api = {
+  health: async (timeoutMs = 2500): Promise<boolean> => {
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs)
+    try {
+      const response = await fetch(`${API_URL}/api/health`, { signal: controller.signal })
+      return response.ok
+    } catch {
+      return false
+    } finally {
+      window.clearTimeout(timer)
+    }
+  },
+
+  listCharacters: () => request<CharacterSummary[]>('/api/characters'),
+  getCharacter: (id: string) => request<CharacterDetail>(`/api/characters/${id}`),
+  createCharacter: (form: FormData) => request<CharacterDetail>('/api/characters', { method: 'POST', body: form }),
+  deleteCharacter: (id: string) => request<void>(`/api/characters/${id}`, { method: 'DELETE' }),
+
+  startGeneration: (id: string) => request<CharacterDetail>(`/api/characters/${id}/generate`, { method: 'POST' }),
+  updateProfile: (id: string, profile: CharacterProfile) =>
+    request<CharacterDetail>(`/api/characters/${id}/profile`, { method: 'PUT', body: JSON.stringify(profile) }),
+  confirmProfile: (id: string) => request<CharacterDetail>(`/api/characters/${id}/profile/confirm`, { method: 'POST' }),
+  chooseFigure: (id: string, assetId: string) =>
+    request<CharacterDetail>(`/api/characters/${id}/figure`, {
+      method: 'POST',
+      body: JSON.stringify({ asset_id: assetId }),
+    }),
+  regenerate: (id: string, step: Job['step']) =>
+    request<CharacterDetail>(`/api/characters/${id}/regenerate`, { method: 'POST', body: JSON.stringify({ step }) }),
+  approve: (id: string) => request<CharacterDetail>(`/api/characters/${id}/approve`, { method: 'POST' }),
+  retry: (id: string) => request<CharacterDetail>(`/api/characters/${id}/retry`, { method: 'POST' }),
+
+  postSession: (session: {
+    character_id: string
+    started_at: string
+    ended_at: string
+    focus_seconds: number
+    completed: boolean
+    client_ref: string
+  }) => request<unknown>('/api/sessions', { method: 'POST', body: JSON.stringify(session) }),
+
+  getStats: (days = 7) =>
+    request<StatsResponse>(`/api/stats?days=${days}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
+}
