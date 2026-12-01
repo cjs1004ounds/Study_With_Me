@@ -1,0 +1,155 @@
+# 서버 한 대에 올리는 운영 배포 구성
+# 사용법:
+#   cp .env.production.example .env.production   # 값 채우기
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# 바깥으로는 web(nginx) 하나만 열린다. HTTPS는 앞단의 로드밸런서나
+# Caddy, Cloudflare 같은 프록시에서 처리하는 것을 기준으로 했다.
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+  AUTO_CREATE_TABLES: "false"
+  PUBLIC_BASE_URL: ${PUBLIC_ORIGIN}
+  CORS_ORIGINS: ${PUBLIC_ORIGIN}
+  DEFAULT_TIMEZONE: ${DEFAULT_TIMEZONE:-Asia/Seoul}
+  MAX_UPLOAD_IMAGES: ${MAX_UPLOAD_IMAGES:-3}
+  MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-10}
+  STORAGE_BACKEND: s3
+  S3_ENDPOINT_URL: http://minio:9000
+  S3_PUBLIC_URL: ${PUBLIC_ORIGIN}/storage
+  S3_ACCESS_KEY: ${MINIO_ROOT_USER}
+  S3_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+  S3_BUCKET: ${S3_BUCKET:-study-with-me}
+  QUEUE_BACKEND: celery
+  CELERY_BROKER_URL: redis://redis:6379/0
+  ANALYZER: ${ANALYZER:-heuristic}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-5-5}
+  GENERATOR: ${GENERATOR:-fake}
+  FIGURE_CANDIDATES: ${FIGURE_CANDIDATES:-3}
+  COMFYUI_URL: ${COMFYUI_URL:-}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 값을 채워 주세요}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD 값을 채워 주세요}
+    volumes:
+      - minio-data:/data
+    logging: *logging
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 $${MINIO_ROOT_USER} $${MINIO_ROOT_PASSWORD}; do sleep 1; done;
+      mc mb --ignore-existing local/$${S3_BUCKET};
+      mc anonymous set download local/$${S3_BUCKET};
+      "
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET:-study-with-me}
+
+  # DB 마이그레이션을 한 번 실행하고 끝나는 컨테이너
+  migrate:
+    build: ./backend
+    command: alembic upgrade head
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+    depends_on: &app-depends
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    logging: *logging
+
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    command: celery -A app.pipeline.celery_app worker --loglevel=info --concurrency=${WORKER_CONCURRENCY:-1}
+    environment: *backend-env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on: *app-depends
+    logging: *logging
+
+  web:
+    build:
+      context: ./frontend
+      target: prod
+    restart: unless-stopped
+    environment:
+      API_UPSTREAM: api:8000
+      S3_BUCKET: ${S3_BUCKET:-study-with-me}
+    volumes:
+      - ./deploy/nginx/storage-proxy.conf.template:/etc/nginx/templates/extra/storage-proxy.conf.template:ro
+    ports:
+      - "${WEB_PORT:-80}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  db-data:
+  redis-data:
+  minio-data:
