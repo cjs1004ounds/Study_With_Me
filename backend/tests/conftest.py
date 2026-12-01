@@ -9,6 +9,15 @@ _tmp = tempfile.mkdtemp(prefix="study-with-me-test-")
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
 os.environ["LOCAL_STORAGE_DIR"] = f"{_tmp}/files"
 os.environ["STORAGE_BACKEND"] = "local"
+# 생성 작업은 요청 안에서 바로 실행하고, 가짜 생성기는 작고 짧게 만든다.
+os.environ["QUEUE_BACKEND"] = "inline"
+os.environ["GENERATOR"] = "fake"
+os.environ["ANALYZER"] = "heuristic"
+os.environ["FAKE_DELAY_SEC"] = "0"
+os.environ["FAKE_WIDTH"] = "192"
+os.environ["FAKE_FPS"] = "4"
+os.environ["FAKE_SECONDS"] = "1"
+os.environ["FIGURE_CANDIDATES"] = "2"
 
 
 @pytest.fixture

@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -88,3 +89,11 @@ class StatsOut(BaseModel):
     streak_days: int
     daily: list[DailyTotal]
     by_character: list[CharacterTotal]
+
+
+class FigureSelect(BaseModel):
+    asset_id: str
+
+
+class RegenerateRequest(BaseModel):
+    step: Literal["analyze", "figure", "loops"]

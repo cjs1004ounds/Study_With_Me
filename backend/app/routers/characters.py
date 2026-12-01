@@ -6,9 +6,11 @@ from sqlalchemy import select
 
 from ..config import get_settings
 from ..deps import ClientId, DbSession, StorageDep
+from ..generators.profile import CharacterProfile
 from ..images import InvalidImage, normalize_upload
 from ..models import Asset, AssetType, Character
-from ..schemas import CharacterOut, CharacterSummary, CharacterUpdate
+from ..pipeline import service
+from ..schemas import CharacterOut, CharacterSummary, CharacterUpdate, FigureSelect, RegenerateRequest
 from ..serializers import character_out, character_summary
 
 router = APIRouter(prefix="/api/characters", tags=["characters"])
@@ -122,3 +124,74 @@ def delete_character(character_id: str, db: DbSession, client_id: ClientId, stor
     for key in keys:
         with contextlib.suppress(Exception):
             storage.delete(key)
+
+
+@router.post("/{character_id}/generate", response_model=CharacterOut)
+def start_generation(character_id: str, db: DbSession, client_id: ClientId, storage: StorageDep):
+    """업로드한 이미지 분석부터 시작한다."""
+    character = get_owned_character(db, character_id, client_id)
+    service.start_step(db, character, "analyze", storage)
+    return character_out(character, storage)
+
+
+@router.put("/{character_id}/profile", response_model=CharacterOut)
+def update_profile(
+    character_id: str,
+    profile: CharacterProfile,
+    db: DbSession,
+    client_id: ClientId,
+    storage: StorageDep,
+):
+    character = get_owned_character(db, character_id, client_id)
+    service.update_profile(db, character, profile)
+    return character_out(character, storage)
+
+
+@router.post("/{character_id}/profile/confirm", response_model=CharacterOut)
+def confirm_profile(character_id: str, db: DbSession, client_id: ClientId, storage: StorageDep):
+    """프로필을 확정하고 피규어 이미지 후보를 만든다."""
+    character = get_owned_character(db, character_id, client_id)
+    service.start_step(db, character, "figure", storage)
+    return character_out(character, storage)
+
+
+@router.post("/{character_id}/figure", response_model=CharacterOut)
+def choose_figure(
+    character_id: str,
+    payload: FigureSelect,
+    db: DbSession,
+    client_id: ClientId,
+    storage: StorageDep,
+):
+    """피규어 후보 중 하나를 고르고 루프 영상을 만든다."""
+    character = get_owned_character(db, character_id, client_id)
+    service.select_figure(db, character, payload.asset_id)
+    service.start_step(db, character, "loops", storage)
+    return character_out(character, storage)
+
+
+@router.post("/{character_id}/regenerate", response_model=CharacterOut)
+def regenerate(
+    character_id: str,
+    payload: RegenerateRequest,
+    db: DbSession,
+    client_id: ClientId,
+    storage: StorageDep,
+):
+    character = get_owned_character(db, character_id, client_id)
+    service.start_step(db, character, payload.step, storage)
+    return character_out(character, storage)
+
+
+@router.post("/{character_id}/approve", response_model=CharacterOut)
+def approve(character_id: str, db: DbSession, client_id: ClientId, storage: StorageDep):
+    character = get_owned_character(db, character_id, client_id)
+    service.approve(db, character)
+    return character_out(character, storage)
+
+
+@router.post("/{character_id}/retry", response_model=CharacterOut)
+def retry(character_id: str, db: DbSession, client_id: ClientId, storage: StorageDep):
+    character = get_owned_character(db, character_id, client_id)
+    service.retry(db, character, storage)
+    return character_out(character, storage)

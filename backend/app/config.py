@@ -37,6 +37,27 @@ class Settings(BaseSettings):
     # 통계를 날짜별로 나눌 때 쓰는 기본 시간대
     default_timezone: str = "Asia/Seoul"
 
+    # 생성 작업 큐: inline(테스트용 즉시 실행), thread(로컬 개발), celery(Redis를 쓰는 별도 워커)
+    queue_backend: Literal["inline", "thread", "celery"] = "thread"
+    celery_broker_url: str = "redis://localhost:6379/0"
+
+    # 이미지 분석: heuristic(색 추출) 또는 anthropic(Vision LLM)
+    analyzer: Literal["heuristic", "anthropic"] = "heuristic"
+    anthropic_api_key: str | None = None
+    anthropic_model: str = "claude-sonnet-5-5"
+
+    # 이미지, 영상 생성: fake(임시 장면) 또는 comfyui(GPU 데스크톱)
+    generator: Literal["fake", "comfyui"] = "fake"
+    figure_candidates: int = 3
+    fake_delay_sec: float = 2.0
+    fake_width: int = 1280
+    fake_fps: int = 24
+    fake_seconds: float = 4
+    comfyui_url: str = "http://localhost:8188"
+    comfyui_timeout_sec: int = 1800
+    comfyui_figure_workflow: Path = BASE_DIR / "app" / "generators" / "workflows" / "figure.json"
+    comfyui_loop_workflow: Path = BASE_DIR / "app" / "generators" / "workflows" / "loop.json"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
