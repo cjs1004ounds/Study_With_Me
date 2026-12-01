@@ -1,0 +1,46 @@
+export interface VideoSource {
+  webm?: string
+  mp4?: string
+}
+
+export interface CharacterLines {
+  /** 집중을 시작할 때 */
+  start: string[]
+  /** 쉬는 시간이 시작될 때 */
+  rest: string[]
+  /** 쉬는 시간이 끝나고 다시 집중할 때 */
+  resume: string[]
+  /** 오늘 공부를 마칠 때 */
+  finish: string[]
+}
+
+export interface StudyCharacter {
+  id: string
+  name: string
+  studyLoop: VideoSource
+  breakLoop: VideoSource
+  poster?: string
+  icon?: string
+  lines: CharacterLines
+}
+
+const placeholder = (file: string) => `${import.meta.env.BASE_URL}placeholder/${file}`
+
+export const DEMO_CHARACTER: StudyCharacter = {
+  id: 'demo',
+  name: '귤이',
+  studyLoop: { webm: placeholder('study.webm'), mp4: placeholder('study.mp4') },
+  breakLoop: { webm: placeholder('break.webm'), mp4: placeholder('break.mp4') },
+  poster: placeholder('poster.jpg'),
+  icon: placeholder('icon.png'),
+  lines: {
+    start: ['오늘도 같이 해 보자.', '나도 옆에서 같이 할게.', '천천히, 하나씩 해 보자.'],
+    rest: ['여기까지 잘했어. 잠깐 쉬자.', '물 한 잔 마시고 오자.', '어깨 한 번 쭉 펴 볼까?'],
+    resume: ['다시 시작해 볼까?', '조금만 더 같이 해 보자.', '좋아, 이어서 가 보자.'],
+    finish: ['오늘 정말 수고했어.', '오늘 한 만큼 분명히 남아 있을 거야.', '푹 쉬고 내일 또 보자.'],
+  },
+}
+
+export function pickLine(lines: string[]): string {
+  return lines[Math.floor(Math.random() * lines.length)] ?? ''
+}
