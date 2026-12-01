@@ -1,0 +1,41 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+*.log
+npm-debug.log*
+
+# Local data
+backend/data/
+*.db
+*.sqlite3
+
+# Generated media (keep only bundled placeholders)
+*.mp4
+*.webm
+!frontend/public/placeholder/*.mp4
+!frontend/public/placeholder/*.webm
