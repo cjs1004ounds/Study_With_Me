@@ -7,6 +7,7 @@ interface Props {
   todaySeconds: number
   goalMinutes: number
   streak: number
+  doneTasks: number
   onContinue: () => void
   onLeave: () => void
 }
@@ -18,6 +19,7 @@ export default function FinishDialog({
   todaySeconds,
   goalMinutes,
   streak,
+  doneTasks,
   onContinue,
   onLeave,
 }: Props) {
@@ -40,6 +42,12 @@ export default function FinishDialog({
             <dt>연속 공부</dt>
             <dd>{streak > 0 ? `${streak}일째` : '오늘부터 시작'}</dd>
           </div>
+          {doneTasks > 0 && (
+            <div className="finish-wide">
+              <dt>오늘 끝낸 일</dt>
+              <dd>{doneTasks}개</dd>
+            </div>
+          )}
         </dl>
 
         <div className="goal-bar" aria-label={`하루 목표 ${Math.round(ratio * 100)}퍼센트`}>
