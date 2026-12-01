@@ -12,6 +12,12 @@ from .media import jpeg
 from .scene import Palette, SceneRenderer, ffmpeg_available, render_loop, to_bytes
 
 
+def _blend(color: str, target: str, t: float) -> str:
+    a = [int(color.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4)]
+    b = [int(target.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(a, b, strict=True))
+
+
 class FakeGenerator:
     def __init__(self, delay_sec: float = 2.0, width: int = 1280, fps: int = 24, seconds: float = 4) -> None:
         self.delay_sec = delay_sec
@@ -20,10 +26,15 @@ class FakeGenerator:
         self.seconds = seconds
 
     def _palette(self, profile: dict, variant: int = 0) -> Palette:
+        """후보마다 주요 색을 조금씩 바꿔서 서로 다른 느낌을 준다."""
         palette = profile.get("palette", {})
-        candidates = [palette.get("primary"), palette.get("secondary"), "#f5a04a"]
-        primary = candidates[variant % len(candidates)] or "#f5a04a"
-        return Palette.from_primary(primary, palette.get("accent"))
+        primary = palette.get("primary") or "#f5a04a"
+        accent = palette.get("accent")
+        shifts = [None, "#ffffff", accent or "#ffd89a"]
+        target = shifts[variant % len(shifts)]
+        if target:
+            primary = _blend(primary, target, 0.28)
+        return Palette.from_primary(primary, accent)
 
     def make_figures(self, profile: dict, sources: list[bytes], theme: str, count: int) -> list[bytes]:
         time.sleep(self.delay_sec)
