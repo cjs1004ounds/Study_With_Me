@@ -6,7 +6,8 @@ import pytest
 
 # 앱을 불러오기 전에 테스트 전용 설정을 먼저 넣는다.
 _tmp = tempfile.mkdtemp(prefix="study-with-me-test-")
-os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
+# TEST_DATABASE_URL을 주면 PostgreSQL 같은 실제 DB로도 테스트할 수 있다.
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{_tmp}/test.db")
 os.environ["LOCAL_STORAGE_DIR"] = f"{_tmp}/files"
 os.environ["STORAGE_BACKEND"] = "local"
 # 생성 작업은 요청 안에서 바로 실행하고, 가짜 생성기는 작고 짧게 만든다.
