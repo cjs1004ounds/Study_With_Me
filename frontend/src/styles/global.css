@@ -17,6 +17,8 @@
   color: var(--text);
   background: var(--bg);
   line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }
 

@@ -1,18 +1,23 @@
-import { ArrowLeft, Flag, Maximize, Minimize, Music, Settings2 } from 'lucide-react'
+import { ArrowLeft, Check, Flag, Keyboard, ListTodo, Maximize, Minimize, Music, PictureInPicture2, Settings2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import Drawer from '../components/study/Drawer'
 import FinishDialog from '../components/study/FinishDialog'
+import MiniPlayer from '../components/study/MiniPlayer'
 import SceneVideo from '../components/study/SceneVideo'
 import SettingsPanel from '../components/study/SettingsPanel'
+import ShortcutHelp from '../components/study/ShortcutHelp'
 import SoundPanel from '../components/study/SoundPanel'
 import SpeechBubble from '../components/study/SpeechBubble'
+import TasksPanel from '../components/study/TasksPanel'
 import TimerCard from '../components/study/TimerCard'
 import { usePersistentState } from '../hooks/usePersistentState'
+import { usePipWindow } from '../hooks/usePipWindow'
 import { useFullscreen, useIdle, useWakeLock } from '../hooks/useScreenHelpers'
 import { useSoundEngine } from '../hooks/useSoundEngine'
 import { useStudyTimer } from '../hooks/useStudyTimer'
+import { useTasks } from '../hooks/useTasks'
 import { DEMO_CHARACTER, pickLine, type StudyCharacter } from '../lib/characters'
 import { josa } from '../lib/korean'
 import { restTipAt } from '../lib/restTips'
@@ -22,7 +27,9 @@ import { syncSessions } from '../lib/sync'
 import { PHASE_LABEL, formatClock, formatDuration, type PhaseEndEvent } from '../lib/timer'
 import '../styles/study.css'
 
-type Panel = 'sound' | 'settings' | null
+type Panel = 'tasks' | 'sound' | 'settings' | null
+
+const TASK_DONE_LINES = ['하나 끝냈다! 잘했어.', '좋아, 다음 것도 같이 해 보자.', '착착 해내고 있네.', '방금 거 정말 잘했어.']
 
 interface Props {
   character?: StudyCharacter
@@ -33,6 +40,8 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   const [settings, setSettings] = usePersistentState<StudySettings>('study.settings', DEFAULT_SETTINGS)
   const sound = useSoundEngine()
   const fullscreen = useFullscreen()
+  const tasks = useTasks()
+  const pip = usePipWindow()
 
   const [panel, setPanel] = useState<Panel>(null)
   const [message, setMessage] = useState<{ id: number; text: string } | null>(null)
@@ -40,6 +49,7 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   const [sessions, setSessions] = useState(() => listSessions())
   const [finishOpen, setFinishOpen] = useState(false)
   const [finishLine, setFinishLine] = useState('')
+  const [helpOpen, setHelpOpen] = useState(false)
 
   const say = useCallback((text: string) => {
     setMessage({ id: Date.now(), text })
@@ -125,7 +135,19 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   const goalRatio = Math.min(1, todaySeconds / goalSeconds)
 
   useWakeLock(isRunning)
-  const idle = useIdle(isRunning && panel === null && !finishOpen)
+  const idle = useIdle(isRunning && panel === null && !finishOpen && !helpOpen)
+
+  const completeTask = useCallback(
+    (id: string) => {
+      if (tasks.toggle(id)) say(pickLine(TASK_DONE_LINES))
+    },
+    [tasks, say],
+  )
+
+  const togglePip = useCallback(() => {
+    if (pip.pipWindow) pip.close()
+    else void pip.open()
+  }, [pip])
 
   // 탭 제목에 남은 시간을 보여 준다.
   useEffect(() => {
@@ -137,28 +159,43 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
     document.title = 'Study With Me'
   }, [])
 
-  // 단축키: 스페이스 시작/일시정지, F 전체화면, M 음소거
+  const togglePanel = useCallback(
+    (next: Exclude<Panel, null>) => setPanel((current) => (current === next ? null : next)),
+    [],
+  )
+
+  // 단축키
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
 
+      const key = event.key.toLowerCase()
       if (event.code === 'Space') {
         event.preventDefault()
         if (isRunning) timer.pause()
         else void handleStart()
-      } else if (event.key === 'f' || event.key === 'F') {
+      } else if (key === 'f') {
         void fullscreen.toggle()
-      } else if (event.key === 'm' || event.key === 'M') {
+      } else if (key === 'm') {
         sound.setMuted(!sound.muted)
+      } else if (key === 't') {
+        togglePanel('tasks')
+      } else if (key === 's') {
+        void sound.ensureStarted()
+        togglePanel('sound')
+      } else if (key === 'p' && pip.supported) {
+        togglePip()
+      } else if (event.key === '?') {
+        setHelpOpen((open) => !open)
+      } else if (event.key === 'Escape') {
+        setHelpOpen(false)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isRunning, timer, handleStart, fullscreen, sound])
-
-  const togglePanel = (next: Exclude<Panel, null>) => setPanel((current) => (current === next ? null : next))
+  }, [isRunning, timer, handleStart, fullscreen, sound, togglePanel, pip.supported, togglePip])
 
   return (
     <div className={`study ${idle ? 'is-idle' : ''} ${isBreak ? 'is-break' : ''}`}>
@@ -190,13 +227,22 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
 
           <button
             type="button"
+            className={`glass-button ${panel === 'tasks' ? 'is-active' : ''}`}
+            onClick={() => togglePanel('tasks')}
+            aria-label="할 일"
+            title="할 일 (T)"
+          >
+            <ListTodo size={18} />
+          </button>
+          <button
+            type="button"
             className={`glass-button ${panel === 'sound' ? 'is-active' : ''}`}
             onClick={() => {
               void sound.ensureStarted()
               togglePanel('sound')
             }}
             aria-label="소리"
-            title="소리"
+            title="소리 (S)"
           >
             <Music size={18} />
           </button>
@@ -209,6 +255,17 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
           >
             <Settings2 size={18} />
           </button>
+          {pip.supported && (
+            <button
+              type="button"
+              className={`glass-button study-pip ${pip.pipWindow ? 'is-active' : ''}`}
+              onClick={togglePip}
+              aria-label={pip.pipWindow ? '작은 창 닫기' : '작은 창으로 띄우기'}
+              title="작은 창으로 띄우기 (P)"
+            >
+              <PictureInPicture2 size={18} />
+            </button>
+          )}
           <button
             type="button"
             className="glass-button study-fullscreen"
@@ -245,14 +302,55 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
         />
       </div>
 
-      {!sound.started && state.status === 'idle' && (
-        <div className="study-hint">
-          <span>시작하면 배경 소리도 함께 켜져요</span>
-          <span className="study-hint-keys">
-            <kbd>Space</kbd> 시작 <kbd>F</kbd> 전체화면 <kbd>M</kbd> 음소거
-          </span>
-        </div>
-      )}
+      <div className="study-bottom-left">
+        {tasks.current ? (
+          <div className="current-task">
+            <span className="current-task-label">지금 하는 일</span>
+            <span className="current-task-text">{tasks.current.text}</span>
+            <button
+              type="button"
+              className="current-task-done"
+              onClick={() => completeTask(tasks.current!.id)}
+              aria-label="완료"
+              title="완료"
+            >
+              <Check size={16} />
+            </button>
+          </div>
+        ) : (
+          state.status === 'idle' && (
+            <button type="button" className="current-task is-empty" onClick={() => setPanel('tasks')}>
+              <ListTodo size={16} />
+              <span>오늘 할 일을 정하고 시작해 보세요</span>
+            </button>
+          )
+        )}
+
+        {!sound.started && state.status === 'idle' && (
+          <div className="study-hint">
+            <span>시작하면 배경 소리도 함께 켜져요</span>
+            <span className="study-hint-keys">
+              <kbd>Space</kbd> 시작 <kbd>F</kbd> 전체화면 <kbd>M</kbd> 음소거
+              <button type="button" className="study-hint-more" onClick={() => setHelpOpen(true)}>
+                <Keyboard size={14} />
+                전체 단축키
+              </button>
+            </span>
+          </div>
+        )}
+      </div>
+
+      <Drawer title="오늘 할 일" open={panel === 'tasks'} onClose={() => setPanel(null)}>
+        <TasksPanel
+          tasks={tasks.tasks}
+          currentId={tasks.currentId}
+          onAdd={tasks.add}
+          onToggle={completeTask}
+          onRemove={tasks.remove}
+          onMove={tasks.move}
+          onFocus={tasks.setCurrentId}
+        />
+      </Drawer>
 
       <Drawer title="소리" open={panel === 'sound'} onClose={() => setPanel(null)}>
         <SoundPanel
@@ -270,6 +368,22 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
         <SettingsPanel settings={settings} onChange={setSettings} />
       </Drawer>
 
+      <ShortcutHelp open={helpOpen} pipSupported={pip.supported} onClose={() => setHelpOpen(false)} />
+
+      {pip.pipWindow && (
+        <MiniPlayer
+          container={pip.pipWindow.document.body}
+          src={isBreak ? character.breakLoop : character.studyLoop}
+          poster={character.poster}
+          phase={state.phase}
+          status={state.status}
+          remainingMs={timer.remainingMs}
+          progress={timer.progress}
+          currentTask={tasks.current?.text}
+          onToggle={() => (isRunning ? timer.pause() : void handleStart())}
+        />
+      )}
+
       <FinishDialog
         open={finishOpen}
         characterName={character.name}
@@ -277,6 +391,7 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
         todaySeconds={savedToday}
         goalMinutes={settings.dailyGoalMinutes}
         streak={streak}
+        doneTasks={tasks.tasks.filter((task) => task.done).length}
         onContinue={() => setFinishOpen(false)}
         onLeave={() => navigate('/')}
       />
