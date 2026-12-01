@@ -5,6 +5,7 @@ import CharacterPage from './pages/CharacterPage'
 import CreateCharacterPage from './pages/CreateCharacterPage'
 import HomePage from './pages/HomePage'
 import NotFoundPage from './pages/NotFoundPage'
+import StatsPage from './pages/StatsPage'
 import StudyCharacterPage from './pages/StudyCharacterPage'
 import StudyPage from './pages/StudyPage'
 
@@ -17,6 +18,7 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="/characters/new" element={<CreateCharacterPage />} />
         <Route path="/characters/:characterId" element={<CharacterPage />} />
+        <Route path="/stats" element={<StatsPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
