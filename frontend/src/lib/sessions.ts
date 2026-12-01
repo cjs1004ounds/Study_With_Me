@@ -79,3 +79,53 @@ export function streakDays(sessions: StudySession[], today: Date): number {
   }
   return streak
 }
+
+export function totalSeconds(sessions: StudySession[]): number {
+  return sessions.reduce((sum, session) => sum + session.focusSeconds, 0)
+}
+
+/** 월요일부터 오늘까지 이번 주 공부 시간 */
+export function thisWeekSeconds(sessions: StudySession[], today: Date): number {
+  const offset = (today.getDay() + 6) % 7
+  return lastDays(sessions, offset + 1, today).reduce((sum, day) => sum + day.seconds, 0)
+}
+
+/** 잔디 모양 달력에 쓸 주 단위 데이터. 맨 오른쪽 열이 이번 주이고, 미래 날짜는 null이다. */
+export function heatmapWeeks(
+  sessions: StudySession[],
+  weeks: number,
+  today: Date,
+): ({ key: string; date: Date; seconds: number } | null)[][] {
+  const totals = totalsByDay(sessions)
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  const mondayOffset = (todayStart.getDay() + 6) % 7
+  const firstMonday = new Date(todayStart)
+  firstMonday.setDate(todayStart.getDate() - mondayOffset - (weeks - 1) * 7)
+
+  const columns = []
+  for (let w = 0; w < weeks; w += 1) {
+    const column = []
+    for (let d = 0; d < 7; d += 1) {
+      const date = new Date(firstMonday)
+      date.setDate(firstMonday.getDate() + w * 7 + d)
+      if (date > todayStart) {
+        column.push(null)
+        continue
+      }
+      const key = dayKey(date)
+      column.push({ key, date, seconds: totals.get(key) ?? 0 })
+    }
+    columns.push(column)
+  }
+  return columns
+}
+
+export function totalsByCharacter(sessions: StudySession[]): { characterId: string; seconds: number }[] {
+  const totals = new Map<string, number>()
+  for (const session of sessions) {
+    totals.set(session.characterId, (totals.get(session.characterId) ?? 0) + session.focusSeconds)
+  }
+  return [...totals.entries()]
+    .map(([characterId, seconds]) => ({ characterId, seconds }))
+    .sort((a, b) => b.seconds - a.seconds)
+}

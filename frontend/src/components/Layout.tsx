@@ -12,6 +12,7 @@ export default function Layout() {
             내 캐릭터
           </NavLink>
           <NavLink to="/characters/new">새 캐릭터</NavLink>
+          <NavLink to="/stats">공부 기록</NavLink>
         </nav>
       </header>
       <main className="layout-main">

@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class AssetOut(BaseModel):
@@ -69,6 +69,12 @@ class StudySessionOut(BaseModel):
     focus_seconds: int
     completed: bool
     client_ref: str | None
+
+    @field_validator("started_at", "ended_at")
+    @classmethod
+    def ensure_utc(cls, value: datetime) -> datetime:
+        # SQLite는 시간대 정보를 저장하지 않으므로 UTC로 다시 붙여 준다.
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value
 
 
 class DailyTotal(BaseModel):

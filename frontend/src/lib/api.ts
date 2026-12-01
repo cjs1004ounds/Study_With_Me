@@ -178,6 +178,19 @@ export const api = {
     client_ref: string
   }) => request<unknown>('/api/sessions', { method: 'POST', body: JSON.stringify(session) }),
 
+  listSessions: (limit = 500) =>
+    request<
+      {
+        id: string
+        character_id: string
+        started_at: string
+        ended_at: string
+        focus_seconds: number
+        completed: boolean
+        client_ref: string | null
+      }[]
+    >(`/api/sessions?limit=${limit}`),
+
   getStats: (days = 7) =>
     request<StatsResponse>(`/api/stats?days=${days}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
 }

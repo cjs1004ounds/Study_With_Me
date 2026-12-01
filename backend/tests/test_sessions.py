@@ -65,3 +65,9 @@ def test_stats_groups_by_local_day(client, headers):
 
 def test_stats_rejects_unknown_timezone(client, headers):
     assert client.get("/api/stats", params={"tz": "Mars/Base"}, headers=headers).status_code == 400
+
+
+def test_session_times_are_returned_with_timezone(client, headers):
+    post_session(client, headers, datetime(2026, 12, 2, 1, 0, tzinfo=UTC), 25)
+    started_at = client.get("/api/sessions", headers=headers).json()[0]["started_at"]
+    assert started_at.endswith("Z") or started_at.endswith("+00:00")
