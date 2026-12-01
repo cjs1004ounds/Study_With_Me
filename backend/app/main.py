@@ -11,7 +11,8 @@ from .routers import characters, files, sessions
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    init_db()
+    if get_settings().auto_create_tables:
+        init_db()
     yield
 
 

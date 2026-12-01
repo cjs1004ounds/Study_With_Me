@@ -1,0 +1,1 @@
+DB 마이그레이션 스크립트입니다. 모델을 바꾼 뒤 `alembic revision --autogenerate -m "설명"`으로 새 버전을 만듭니다.

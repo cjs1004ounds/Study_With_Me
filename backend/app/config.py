@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = f"sqlite:///{BASE_DIR / 'data' / 'app.db'}"
+    # 개발 편의를 위해 시작할 때 테이블을 자동으로 만든다. 운영에서는 끄고 Alembic 마이그레이션을 쓴다.
+    auto_create_tables: bool = True
     public_base_url: str = "http://localhost:8000"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
