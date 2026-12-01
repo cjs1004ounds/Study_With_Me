@@ -21,7 +21,8 @@ celery.conf.update(
 
 @celery.on_after_configure.connect
 def _setup(**_: object) -> None:
-    init_db()
+    if settings.auto_create_tables:
+        init_db()
 
 
 @celery.task(name="generation.run_job")

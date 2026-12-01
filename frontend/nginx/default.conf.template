@@ -1,0 +1,72 @@
+# 운영용 nginx 설정
+# 정적 파일은 직접 서빙하고 /api, /files 요청은 API 서버로 넘긴다.
+# ${API_UPSTREAM} 값은 컨테이너 환경 변수로 채워진다.
+
+server {
+    listen 80;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # 캐릭터 이미지 업로드(최대 3장, 장당 10MB)를 받을 수 있게 넉넉히 잡는다.
+    client_max_body_size 32m;
+
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # location 안에서 add_header를 쓰면 바깥 설정이 사라지므로 보안 헤더는 각 location에 다시 적는다.
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok";
+    }
+
+    location /api/ {
+        proxy_pass http://${API_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+
+    # 로컬 저장소를 쓸 때 업로드한 파일과 생성된 영상
+    location /files/ {
+        proxy_pass http://${API_UPSTREAM};
+        proxy_set_header Host $host;
+        proxy_buffering on;
+        expires 7d;
+    }
+
+    # 빌드할 때 파일 이름에 해시가 붙으므로 오래 캐시해도 된다.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    location /placeholder/ {
+        expires 30d;
+        try_files $uri =404;
+    }
+
+    # 배포 환경마다 필요한 추가 설정 (예: MinIO 프록시)
+    include /etc/nginx/conf.d/extra/*.conf;
+
+    # 새로 배포하면 바로 반영되도록 index.html은 캐시하지 않는다.
+    location / {
+        add_header Cache-Control "no-cache";
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header X-Frame-Options "SAMEORIGIN" always;
+        try_files $uri $uri/ /index.html;
+    }
+}

@@ -73,8 +73,9 @@ class StudySessionOut(BaseModel):
     @field_validator("started_at", "ended_at")
     @classmethod
     def ensure_utc(cls, value: datetime) -> datetime:
-        # SQLite는 시간대 정보를 저장하지 않으므로 UTC로 다시 붙여 준다.
-        return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+        # SQLite는 시간대 정보를 저장하지 않고, PostgreSQL은 서버 시간대로 돌려준다.
+        # 어느 DB를 쓰든 응답은 항상 UTC로 맞춘다.
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
 class DailyTotal(BaseModel):

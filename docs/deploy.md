@@ -1,0 +1,166 @@
+# 배포 가이드
+
+서버 한 대에 Docker Compose로 올리는 방법을 기준으로 정리했습니다.
+쿠버네티스에 올리는 방법은 [k8s/README.md](../k8s/README.md)를 참고하세요.
+
+## 구성
+
+```
+브라우저
+  │  https://study.example.com
+  ▼
+[HTTPS 프록시] Caddy, Cloudflare, 로드밸런서 등
+  │  http
+  ▼
+web (nginx) ──── /           정적 파일 (React 빌드 결과)
+  │          ├── /api/       → api:8000
+  │          ├── /files/     → api:8000 (로컬 저장소를 쓸 때)
+  │          └── /storage/   → minio:9000/<버킷>
+  ▼
+api (gunicorn + uvicorn) ── db (PostgreSQL)
+  │                      └─ minio (업로드 이미지, 생성 영상)
+  ▼
+redis ── worker (celery) ── ComfyUI (선택, GPU 컴퓨터)
+```
+
+| 서비스 | 역할 |
+| --- | --- |
+| `web` | 정적 파일 서빙과 API 프록시. 바깥으로 열리는 유일한 포트 |
+| `api` | REST API. 시작 전에 `migrate`가 끝나야 뜬다 |
+| `worker` | 이미지 분석, 피규어 생성, 루프 영상 생성 작업 |
+| `migrate` | `alembic upgrade head`를 한 번 실행하고 종료 |
+| `db` | PostgreSQL 16 |
+| `redis` | 작업 큐 |
+| `minio`, `minio-init` | S3 호환 저장소와 버킷 초기화 |
+
+## 처음 배포하기
+
+1. 서버에 Docker와 Docker Compose 플러그인을 설치합니다.
+2. 저장소를 받고 환경 변수 파일을 만듭니다.
+
+   ```bash
+   git clone https://github.com/cjs1004ounds/Study_With_Me.git
+   cd Study_With_Me
+   cp .env.production.example .env.production
+   ```
+
+3. `.env.production`에서 최소한 아래 값은 꼭 바꿉니다.
+
+   | 변수 | 설명 |
+   | --- | --- |
+   | `PUBLIC_ORIGIN` | 사이트 주소. CORS와 파일 주소에 쓰인다 |
+   | `POSTGRES_PASSWORD` | DB 비밀번호 |
+   | `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD` | 저장소 계정 (비밀번호 8자 이상) |
+
+   비밀번호는 `openssl rand -base64 24` 같은 명령으로 만들면 편합니다.
+
+4. 실행합니다.
+
+   ```bash
+   make prod-up
+   # 또는
+   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+   ```
+
+5. 확인합니다.
+
+   ```bash
+   curl http://localhost/healthz       # nginx
+   curl http://localhost/api/health    # API
+   make prod-logs
+   ```
+
+## HTTPS 붙이기
+
+nginx 컨테이너는 80번 포트만 엽니다. HTTPS는 앞단에서 처리하는 것을 권장합니다.
+
+**Caddy를 같은 서버에 두는 경우**
+
+`.env.production`에서 `WEB_PORT=8080`으로 바꾸고, Caddyfile을 아래처럼 작성합니다.
+
+```
+study.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+Caddy가 인증서를 자동으로 발급하고 갱신합니다.
+
+**Cloudflare를 쓰는 경우**
+
+DNS를 프록시 모드(주황색 구름)로 두고 SSL 모드를 Full로 설정합니다.
+
+## 업데이트
+
+```bash
+git pull
+make prod-up
+```
+
+이미지를 다시 빌드하고, `migrate`가 새 마이그레이션을 적용한 뒤 `api`, `worker`가 다시 뜹니다.
+
+## DB 마이그레이션
+
+모델(`backend/app/models.py`)을 바꿨다면 마이그레이션 파일을 함께 커밋합니다.
+
+```bash
+make migration m="add study goal"
+# backend/migrations/versions/ 에 생긴 파일을 확인하고 커밋
+```
+
+개발 환경은 `AUTO_CREATE_TABLES=true`(기본값)라 테이블이 자동으로 만들어지지만,
+운영 환경은 `false`로 두고 마이그레이션으로만 스키마를 바꿉니다.
+
+## 백업
+
+```bash
+# DB
+docker compose -f docker-compose.prod.yml --env-file .env.production \
+  exec -T db pg_dump -U study study_with_me | gzip > backup-$(date +%F).sql.gz
+
+# 저장소 (볼륨 통째로)
+docker run --rm -v study_with_me_minio-data:/data -v "$PWD":/backup alpine \
+  tar czf /backup/minio-$(date +%F).tar.gz -C /data .
+```
+
+볼륨 이름은 `docker volume ls`로 확인하세요. 폴더 이름에 따라 앞부분이 달라집니다.
+
+## AWS로 옮길 때
+
+| 지금 | AWS에서 |
+| --- | --- |
+| `db` | RDS for PostgreSQL |
+| `redis` | ElastiCache for Redis |
+| `minio` | S3 + CloudFront |
+| `web`, `api`, `worker` | ECS Fargate 또는 EKS |
+
+S3를 쓸 때는 아래처럼 바꾸면 됩니다. 코드 수정은 필요 없습니다.
+
+```
+S3_ENDPOINT_URL=          # 비워 두면 AWS S3
+S3_PUBLIC_URL=https://cdn.example.com
+S3_REGION=ap-northeast-2
+S3_ACCESS_KEY=...         # IAM 역할을 쓰면 비워 둔다
+S3_SECRET_KEY=...
+```
+
+## 영상 생성 서버(ComfyUI) 연결
+
+`GENERATOR=comfyui`로 바꾸면 피규어와 루프 영상을 ComfyUI로 만듭니다.
+GPU가 있는 컴퓨터에서 ComfyUI를 실행하고, 워커가 그 주소에 접근할 수 있어야 합니다.
+
+```
+GENERATOR=comfyui
+COMFYUI_URL=http://192.168.0.10:8188
+```
+
+워크플로 파일 준비 방법은 [backend/app/generators/workflows/README.md](../backend/app/generators/workflows/README.md)에 있습니다.
+
+## 문제 해결
+
+| 증상 | 확인할 것 |
+| --- | --- |
+| `api`가 계속 재시작됨 | `docker compose ... logs migrate` 에서 마이그레이션 오류 확인 |
+| 영상이 안 보임 | `PUBLIC_ORIGIN`이 실제 접속 주소와 같은지, `/storage/` 경로가 열리는지 |
+| 업로드가 413 오류 | nginx `client_max_body_size`(32MB)와 `MAX_UPLOAD_MB` 값 |
+| 생성이 멈춰 있음 | `worker` 로그, `redis` 상태, ComfyUI 주소 |
