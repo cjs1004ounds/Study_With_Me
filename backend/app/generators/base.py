@@ -12,6 +12,11 @@ class LoopSet:
     break_mp4: bytes
     poster_jpg: bytes
     icon_png: bytes
+    # 배경을 뺀 캐릭터 이미지(투명 PNG). 공부 화면에서 방 안에 직접 앉힐 때 쓴다.
+    # 배경을 깔끔하게 뺄 수 없으면 None이고, 이때는 영상으로만 보여 준다.
+    cutout_png: bytes | None = None
+    # 컷아웃에 함께 저장할 정보. 임시 생성기는 화면에서 같은 캐릭터를 직접 그릴 수 있게 색을 넘긴다.
+    cutout_meta: dict | None = None
 
 
 class Analyzer(Protocol):

@@ -20,7 +20,7 @@ S = CharacterStatus
 STEP_OUTPUTS = {
     "analyze": (),
     "figure": (AssetType.FIGURE, AssetType.STUDY_LOOP, AssetType.BREAK_LOOP, AssetType.POSTER, AssetType.ICON),
-    "loops": (AssetType.STUDY_LOOP, AssetType.BREAK_LOOP, AssetType.POSTER, AssetType.ICON),
+    "loops": (AssetType.STUDY_LOOP, AssetType.BREAK_LOOP, AssetType.POSTER, AssetType.ICON, AssetType.CUTOUT),
 }
 
 STEP_STATUS = {"analyze": S.ANALYZING, "figure": S.GENERATING_FIGURE, "loops": S.GENERATING_LOOPS}

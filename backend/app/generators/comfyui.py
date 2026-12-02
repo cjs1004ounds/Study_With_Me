@@ -24,6 +24,7 @@ from typing import Any
 
 import httpx
 
+from ..images import remove_plain_background
 from .base import GenerationError, LoopSet
 from .media import first_frame, icon_from, jpeg, make_seamless, transcode
 
@@ -129,7 +130,8 @@ class ComfyUIGenerator:
     def make_figures(self, profile: dict, sources: list[bytes], theme: str, count: int) -> list[bytes]:
         template = self._load(self.figure_workflow)
         source_name = self.client.upload_image(sources[0], f"swm-source-{uuid.uuid4().hex[:8]}.png")
-        prompt = f"{profile.get('image_prompt', '')}, {theme.replace('-', ' ')} background"
+        # 공부 화면의 방 안에 캐릭터만 앉힐 수 있도록 배경은 단색으로 만든다.
+        prompt = f"{profile.get('image_prompt', '')}, full body, plain light beige background, soft studio lighting"
 
         figures = []
         for _ in range(count):
@@ -183,4 +185,5 @@ class ComfyUIGenerator:
             break_mp4=results["break"][1],
             poster_jpg=jpeg(poster),
             icon_png=icon_from(poster),
+            cutout_png=remove_plain_background(figure_png),
         )

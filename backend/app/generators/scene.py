@@ -288,6 +288,14 @@ class SceneRenderer:
     def poster(self) -> Image.Image:
         return self.frame(0.25, "study")
 
+    def cutout(self) -> Image.Image:
+        """배경 없이 캐릭터만 그린 투명 이미지"""
+        c = Canvas(scale=3)
+        img = Image.new("RGBA", (c.s(BASE_W), c.s(BASE_H)), (0, 0, 0, 0))
+        _draw_character(c, img, 0.0, "idle", self.palette)
+        box = img.getbbox()
+        return img.crop(box) if box else img
+
     def icon(self, size: int = 256) -> Image.Image:
         frame = self.poster()
         k = self.width / BASE_W
@@ -298,6 +306,13 @@ class SceneRenderer:
 def to_bytes(image: Image.Image, fmt: str = "PNG", **kwargs) -> bytes:
     buffer = BytesIO()
     image.convert("RGB").save(buffer, format=fmt, **kwargs)
+    return buffer.getvalue()
+
+
+def png_rgba(image: Image.Image) -> bytes:
+    """투명도를 살려서 PNG로 저장한다."""
+    buffer = BytesIO()
+    image.save(buffer, format="PNG", optimize=True)
     return buffer.getvalue()
 
 

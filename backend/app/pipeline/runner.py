@@ -116,8 +116,11 @@ def _loops(db: Session, character: Character) -> None:
         (AssetType.POSTER, "poster.jpg", "image/jpeg", loops.poster_jpg),
         (AssetType.ICON, "icon.png", "image/png", loops.icon_png),
     ]
+    if loops.cutout_png:
+        outputs.append((AssetType.CUTOUT, "cutout.png", "image/png", loops.cutout_png))
     for asset_type, filename, content_type, data in outputs:
-        asset = Asset(type=asset_type, storage_key="", content_type=content_type, selected=True)
+        meta = loops.cutout_meta if asset_type == AssetType.CUTOUT else None
+        asset = Asset(type=asset_type, storage_key="", content_type=content_type, selected=True, meta=meta)
         character.assets.append(asset)
         db.flush()
         asset.storage_key = f"characters/{character.id}/{asset.id}-{filename}"

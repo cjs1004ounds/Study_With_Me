@@ -37,6 +37,10 @@ def test_full_generation_flow(client, headers, character_id):
     assert {asset["content_type"] for asset in assets_of(body, "study_loop")} == {"video/webm", "video/mp4"}
     assert {asset["content_type"] for asset in assets_of(body, "break_loop")} == {"video/webm", "video/mp4"}
     assert body["icon_url"] and body["poster_url"].endswith("poster.jpg")
+    cutouts = assets_of(body, "cutout")
+    assert len(cutouts) == 1 and cutouts[0]["content_type"] == "image/png"
+    assert cutouts[0]["meta"]["style"] == "blob"
+    assert cutouts[0]["meta"]["palette"]["body"].startswith("#")
 
     body = client.post(f"/api/characters/{character_id}/approve", headers=headers).json()
     assert body["status"] == "ready"
@@ -54,6 +58,7 @@ def test_regenerate_loops_keeps_chosen_figure(client, headers, character_id):
 
     assert body["status"] == "review_loops"
     assert old_loops.isdisjoint({asset["id"] for asset in assets_of(body, "study_loop")})
+    assert len(assets_of(body, "cutout")) == 1
     assert [asset["id"] for asset in assets_of(body, "figure") if asset["selected"]] == [figure_id]
 
 

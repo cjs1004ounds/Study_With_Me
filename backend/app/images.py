@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from io import BytesIO
 
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps, UnidentifiedImageError
 
 ALLOWED_FORMATS = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}
 MAX_SIDE = 2048
@@ -47,3 +47,39 @@ def normalize_upload(raw: bytes, max_bytes: int) -> NormalizedImage:
     buffer = BytesIO()
     image.save(buffer, format="PNG", optimize=True)
     return NormalizedImage(buffer.getvalue(), "image/png", image.width, image.height)
+
+
+def remove_plain_background(raw: bytes, tolerance: int = 30) -> bytes | None:
+    """단색에 가까운 배경을 지운 투명 PNG를 돌려준다.
+
+    가장자리에서부터 배경색과 비슷한 영역을 채워 나가는 방식이라, 배경이 복잡한 이미지는
+    제대로 지울 수 없다. 그럴 때는 None을 돌려준다.
+    """
+    image = Image.open(BytesIO(raw)).convert("RGB")
+    width, height = image.size
+    marker = (255, 0, 255)
+    filled = image.copy()
+    step = max(1, min(width, height) // 24)
+    seeds = [(x, 0) for x in range(0, width, step)] + [(x, height - 1) for x in range(0, width, step)]
+    seeds += [(0, y) for y in range(0, height, step)] + [(width - 1, y) for y in range(0, height, step)]
+    for seed in seeds:
+        if filled.getpixel(seed) != marker:
+            ImageDraw.floodfill(filled, seed, marker, thresh=tolerance)
+
+    # 채워진 곳(배경)은 0, 나머지(캐릭터)는 255
+    diff = ImageChops.difference(filled, Image.new("RGB", filled.size, marker)).convert("L")
+    alpha = diff.point(lambda v: 255 if v > 0 else 0)
+    removed = 1 - alpha.histogram()[255] / (width * height)
+    if removed < 0.15 or removed > 0.95:
+        return None
+
+    # 가장자리를 살짝 부드럽게
+    alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(1))
+    result = image.convert("RGBA")
+    result.putalpha(alpha)
+    bbox = alpha.point(lambda v: 255 if v > 8 else 0).getbbox()
+    if bbox:
+        result = result.crop(bbox)
+    buffer = BytesIO()
+    result.save(buffer, format="PNG", optimize=True)
+    return buffer.getvalue()
