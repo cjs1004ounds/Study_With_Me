@@ -7,7 +7,7 @@ import { remainingCreations, useAuth } from '../hooks/useAuth'
 import { api, type Theme } from '../lib/api'
 import { THEME_OPTIONS } from '../lib/characterAssets'
 
-const MAX_IMAGES = 3
+const MAX_CHARACTER_IMAGES = 3
 const MAX_MB = 10
 const PERSONALITY_EXAMPLES = ['다정하고 차분함', '장난기 많고 밝음', '무뚝뚝하지만 챙겨 줌', '존댓말을 쓰는 선배']
 
@@ -22,6 +22,11 @@ export default function CreateCharacterPage() {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [dragging, setDragging] = useState(false)
+
+  // 장면 방식이면 캐릭터가 이미 책상에 앉아 있는 가로 그림 한 장을 받아서 그대로 움직이는 영상으로 만든다.
+  const scene = me?.usage?.source_kind === 'scene'
+  const MAX_IMAGES = scene ? 1 : MAX_CHARACTER_IMAGES
+  const videosLeft = me?.usage?.videos_left ?? null
 
   const previews = useMemo(() => files.map((file) => URL.createObjectURL(file)), [files])
   useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews])
@@ -39,7 +44,9 @@ export default function CreateCharacterPage() {
   }
 
   const remaining = remainingCreations(me)
-  const canSubmit = files.length > 0 && name.trim().length > 0 && rights && !submitting && remaining > 0
+  const outOfVideos = videosLeft === 0
+  const canSubmit =
+    files.length > 0 && name.trim().length > 0 && rights && !submitting && remaining > 0 && !outOfVideos
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -75,7 +82,9 @@ export default function CreateCharacterPage() {
       </Link>
       <h1>새 램플링 만들기</h1>
       <p className="muted">
-        좋아하는 캐릭터 이미지를 올리면 생김새를 분석해서, 스탠드 아래에서 같이 공부하는 램플링으로 만들어 드려요.
+        {scene
+          ? '캐릭터가 책상에 앉아 공부하는 그림을 올리면, 그 그림 그대로 움직이는 램플링으로 만들어 드려요.'
+          : '좋아하는 캐릭터 이미지를 올리면 생김새를 분석해서, 스탠드 아래에서 같이 공부하는 램플링으로 만들어 드려요.'}
       </p>
 
       {me?.usage && (
@@ -85,11 +94,19 @@ export default function CreateCharacterPage() {
             : `오늘은 램플링을 ${me.usage.daily_character_limit}개 다 만들었어요. 내일 다시 만들 수 있어요.`}
         </p>
       )}
+      {videosLeft !== null && (
+        <p className={`notice ${outOfVideos ? 'is-error' : ''}`}>
+          {outOfVideos
+            ? '이번 달에 만들 수 있는 영상을 모두 만들었어요. 다음 달에 다시 만들 수 있어요.'
+            : `이번 달에 영상을 ${videosLeft}번 더 만들 수 있어요.`}
+        </p>
+      )}
 
       <form className="create-form" onSubmit={submit}>
         <fieldset className="form-section">
           <legend>
-            캐릭터 이미지 <span className="muted">최대 {MAX_IMAGES}장</span>
+            {scene ? '장면 그림' : '캐릭터 이미지'}{' '}
+            <span className="muted">{scene ? '가로 그림 1장' : `최대 ${MAX_IMAGES}장`}</span>
           </legend>
           <div
             className={`dropzone ${dragging ? 'is-dragging' : ''}`}
@@ -125,7 +142,7 @@ export default function CreateCharacterPage() {
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
-                  multiple
+                  multiple={!scene}
                   onChange={(event) => {
                     addFiles(event.target.files)
                     event.target.value = ''
@@ -134,7 +151,11 @@ export default function CreateCharacterPage() {
               </label>
             )}
           </div>
-          <p className="field-hint">정면이 잘 보이는 전신 이미지일수록 결과가 좋아요. 배경이 단순하면 더 좋아요.</p>
+          <p className="field-hint">
+            {scene
+              ? '가로로 긴 그림(예: 1280x704)을 올려 주세요. 화면 가운데에 캐릭터가 있고 손과 공책이 보이면 움직임이 자연스러워요.'
+              : '정면이 잘 보이는 전신 이미지일수록 결과가 좋아요. 배경이 단순하면 더 좋아요.'}
+          </p>
         </fieldset>
 
         <fieldset className="form-section">

@@ -1,4 +1,4 @@
-"""비용이 드는 생성 작업의 하루 횟수 제한"""
+"""비용이 드는 생성 작업의 횟수 제한"""
 
 from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -12,12 +12,28 @@ from .models import UsageEvent, User
 
 CREATE = "create"
 REGENERATE = "regenerate"
+VIDEO = "video"
 
 
 def _today_start_utc() -> datetime:
     tz = ZoneInfo(get_settings().default_timezone)
     today = datetime.now(tz).date()
     return datetime.combine(today, time.min, tzinfo=tz).astimezone(UTC)
+
+
+def _month_start_utc() -> datetime:
+    tz = ZoneInfo(get_settings().default_timezone)
+    first = datetime.now(tz).date().replace(day=1)
+    return datetime.combine(first, time.min, tzinfo=tz).astimezone(UTC)
+
+
+def videos_this_month(db: Session) -> int:
+    """이번 달에 모든 사용자가 만든 영상 묶음 수"""
+    return db.scalar(
+        select(func.count())
+        .select_from(UsageEvent)
+        .where(UsageEvent.kind == VIDEO, UsageEvent.created_at >= _month_start_utc())
+    )
 
 
 def created_today(db: Session, user: User) -> int:
@@ -58,3 +74,17 @@ def use_regeneration(db: Session, user: User, character_id: str) -> None:
             detail=f"다시 만들기는 캐릭터마다 {limit}번까지 할 수 있어요.",
         )
     db.add(UsageEvent(user_id=user.id, kind=REGENERATE, character_id=character_id))
+
+
+def use_video(db: Session, user: User, character_id: str) -> None:
+    """돈이 드는 영상 생성을 시작하기 전에 이번 달 예산을 확인하고 기록한다."""
+    settings = get_settings()
+    if not settings.paid_generation:
+        return
+    limit = settings.monthly_video_limit
+    if limit and videos_this_month(db) >= limit:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="이번 달에 만들 수 있는 영상을 모두 만들었어요. 다음 달에 다시 만들어 주세요.",
+        )
+    db.add(UsageEvent(user_id=user.id, kind=VIDEO, character_id=character_id))

@@ -9,6 +9,18 @@ ALLOWED_FORMATS = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp
 MAX_SIDE = 2048
 
 
+# 장면 그림으로 받는 가로세로 비율. 공부 화면이 가로 화면이라 가로로 긴 그림만 받는다.
+MIN_SCENE_RATIO = 1.3
+MAX_SCENE_RATIO = 2.4
+
+
+def is_scene_shape(width: int, height: int) -> bool:
+    """공부 화면에 그대로 쓸 수 있는 가로 그림인지 본다."""
+    if height <= 0:
+        return False
+    return MIN_SCENE_RATIO <= width / height <= MAX_SCENE_RATIO
+
+
 class InvalidImage(ValueError):
     pass
 

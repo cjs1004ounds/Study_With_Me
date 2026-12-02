@@ -47,6 +47,10 @@ configMapGenerator:
       # 파일은 AWS S3에 저장한다. 접근 권한은 EC2에 붙인 IAM 역할로 받아서 키를 따로 넣지 않는다.
       # 버킷 이름을 바꾸면 버킷 정책과 IAM 역할의 정책도 같이 바꿔야 한다. (docs/aws-setup.md)
       - S3_BUCKET=lampling-study-files
+      # 올린 장면 그림을 fal.ai로 움직이는 영상으로 만든다. 키는 app.env의 FAL_API_KEY.
+      # 영상 한 묶음(공부+휴식)에 약 0.80달러라서, 모든 사용자를 합친 한 달 횟수를 제한한다.
+      - GENERATOR=fal
+      - MONTHLY_VIDEO_LIMIT=10
 
 secretGenerator:
   - name: app-secrets

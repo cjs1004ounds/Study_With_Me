@@ -23,9 +23,16 @@ from ..config import get_settings
 from ..deps import ClientId, CurrentUser, DbSession, RequiredUser, StorageDep
 from ..models import Character, StudySession, User
 from ..schemas import LoginIn, MeOut, ProviderOut, SignupIn, UsageOut, UserOut
-from ..usage import created_today, next_reset_at
+from ..usage import created_today, next_reset_at, videos_this_month
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+def _videos_left(db: Session) -> int | None:
+    settings = get_settings()
+    if not settings.paid_generation or not settings.monthly_video_limit:
+        return None
+    return max(0, settings.monthly_video_limit - videos_this_month(db))
 
 
 def _me(db: Session, user: User | None) -> MeOut:
@@ -46,6 +53,8 @@ def _me(db: Session, user: User | None) -> MeOut:
             created_today=created_today(db, user),
             regenerate_limit=settings.regenerate_limit,
             resets_at=next_reset_at(),
+            source_kind=settings.source_kind,
+            videos_left=_videos_left(db),
         ),
     )
 

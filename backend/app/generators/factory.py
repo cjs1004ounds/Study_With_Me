@@ -20,6 +20,19 @@ def get_generator() -> Generator:
         client = ComfyUIClient(settings.comfyui_url, settings.comfyui_timeout_sec)
         return ComfyUIGenerator(client, settings.comfyui_figure_workflow, settings.comfyui_loop_workflow)
 
+    if settings.generator == "fal":
+        if not settings.fal_api_key:
+            raise GenerationError("영상 생성 API 키가 설정되지 않았어요.")
+        from .fal import FalClient, FalGenerator
+
+        return FalGenerator(
+            FalClient(settings.fal_api_key, settings.fal_timeout_sec),
+            model=settings.fal_video_model,
+            resolution=settings.fal_resolution,
+            duration=settings.fal_duration,
+            prompt_expansion=settings.fal_prompt_expansion,
+        )
+
     from .fake import FakeGenerator
 
     return FakeGenerator(
