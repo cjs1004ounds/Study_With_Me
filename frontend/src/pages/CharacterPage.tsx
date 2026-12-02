@@ -6,26 +6,18 @@ import FigurePicker from '../components/character/FigurePicker'
 import LoopPreview from '../components/character/LoopPreview'
 import ProfileEditor from '../components/character/ProfileEditor'
 import StepIndicator from '../components/character/StepIndicator'
+import { useAuth } from '../hooks/useAuth'
 import { api, type CharacterDetail, type CharacterProfile } from '../lib/api'
-import { BUSY_STATUSES, STATUS_LABEL } from '../lib/characterAssets'
+import { BUSY_STATUSES } from '../lib/characterAssets'
+import { creationCopy } from '../lib/creationCopy'
 
 const POLL_MS = 2000
-
-const BUSY_MESSAGE: Partial<Record<CharacterDetail['status'], { title: string; body: string }>> = {
-  analyzing: { title: '캐릭터를 살펴보고 있어요', body: '생김새와 색, 어울리는 말투를 정리하는 중이에요.' },
-  generating_figure: {
-    title: '피규어 후보를 만들고 있어요',
-    body: '책상 앞에 앉은 모습으로 몇 가지 후보를 그리는 중이에요. 몇 분 정도 걸릴 수 있어요.',
-  },
-  generating_loops: {
-    title: '공부하는 영상을 만들고 있어요',
-    body: '공부하는 모습과 쉬는 모습을 짧은 영상으로 만드는 중이에요. 컴퓨터 성능에 따라 시간이 꽤 걸릴 수 있어요.',
-  },
-}
 
 export default function CharacterPage() {
   const { characterId = '' } = useParams()
   const navigate = useNavigate()
+  const { me, refresh } = useAuth()
+  const copy = creationCopy(me?.usage?.source_kind)
   const [character, setCharacter] = useState<CharacterDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -59,6 +51,8 @@ export default function CharacterPage() {
     try {
       setCharacter(await action())
       setRepicking(false)
+      // 영상을 만들면 이번 달 남은 횟수가 바뀐다.
+      void refresh()
     } catch (caught) {
       setError((caught as Error).message)
     } finally {
@@ -93,7 +87,7 @@ export default function CharacterPage() {
     )
   }
 
-  const busyMessage = BUSY_MESSAGE[character.status]
+  const busyMessage = copy.busy[character.status]
   const figures = character.assets.filter((asset) => asset.type === 'figure')
 
   return (
@@ -105,7 +99,7 @@ export default function CharacterPage() {
       <header className="character-header">
         <div>
           <h1>{character.name}</h1>
-          <p className="muted">{STATUS_LABEL[character.status]}</p>
+          <p className="muted">{copy.status[character.status]}</p>
         </div>
         <button type="button" className="button-ghost" onClick={() => void remove()}>
           <Trash2 size={16} />
@@ -113,7 +107,7 @@ export default function CharacterPage() {
         </button>
       </header>
 
-      <StepIndicator status={character.status} jobs={character.jobs} />
+      <StepIndicator status={character.status} jobs={character.jobs} copy={copy} />
 
       {error && <p className="notice is-error">{error}</p>}
 
@@ -133,6 +127,7 @@ export default function CharacterPage() {
           name={character.name}
           profile={character.profile}
           pending={pending}
+          confirmLabel={copy.profile.confirm}
           onConfirm={(profile) => void saveAndConfirm(profile)}
           onReanalyze={() => void run(() => api.regenerate(characterId, 'analyze'))}
         />
@@ -141,6 +136,7 @@ export default function CharacterPage() {
       {(character.status === 'pick_figure' || repicking) && (
         <FigurePicker
           figures={figures}
+          copy={copy.picture}
           pending={pending}
           onChoose={(assetId) => void run(() => api.chooseFigure(characterId, assetId))}
           onRegenerate={() => void run(() => api.regenerate(characterId, 'figure'))}
@@ -151,6 +147,7 @@ export default function CharacterPage() {
       {(character.status === 'review_loops' || character.status === 'ready') && !repicking && (
         <LoopPreview
           character={character}
+          copy={copy.loops}
           pending={pending}
           onApprove={() => void run(() => api.approve(characterId))}
           onRegenerateLoops={() => void run(() => api.regenerate(characterId, 'loops'))}

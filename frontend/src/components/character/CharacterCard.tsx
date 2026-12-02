@@ -1,10 +1,12 @@
 import { Settings2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
+import { useAuth } from '../../hooks/useAuth'
 import type { CharacterStatus } from '../../lib/api'
 import type { RoomLook } from '../../lib/buddy'
+import { BUSY_STATUSES } from '../../lib/characterAssets'
+import { creationCopy } from '../../lib/creationCopy'
 import RoomThumb from '../room/RoomThumb'
-import { BUSY_STATUSES, STATUS_LABEL } from '../../lib/characterAssets'
 
 interface Props {
   to: string
@@ -18,6 +20,8 @@ interface Props {
 }
 
 export default function CharacterCard({ to, manageTo, name, image, caption, status, look }: Props) {
+  const { me } = useAuth()
+  const statusLabel = creationCopy(me?.usage?.source_kind).status[status]
   const ready = status === 'ready'
   const busy = BUSY_STATUSES.includes(status)
 
@@ -34,7 +38,7 @@ export default function CharacterCard({ to, manageTo, name, image, caption, stat
           )}
           {!ready && (
             <span className={`status-badge ${busy ? 'is-busy' : ''} ${status === 'failed' ? 'is-error' : ''}`}>
-              {STATUS_LABEL[status]}
+              {statusLabel}
             </span>
           )}
         </div>
