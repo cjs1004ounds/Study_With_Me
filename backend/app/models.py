@@ -35,6 +35,7 @@ class AssetType(StrEnum):
     STUDY_LOOP = "study_loop"
     BREAK_LOOP = "break_loop"
     POSTER = "poster"
+    CUTOUT = "cutout"
 
 
 class Character(Base):

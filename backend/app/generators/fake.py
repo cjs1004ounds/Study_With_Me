@@ -5,11 +5,12 @@
 
 import tempfile
 import time
+from dataclasses import asdict
 from pathlib import Path
 
 from .base import GenerationError, LoopSet
 from .media import jpeg
-from .scene import Palette, SceneRenderer, ffmpeg_available, render_loop, to_bytes
+from .scene import Palette, SceneRenderer, ffmpeg_available, png_rgba, render_loop, to_bytes
 
 
 def _blend(color: str, target: str, t: float) -> str:
@@ -63,4 +64,6 @@ class FakeGenerator:
                 break_mp4=break_mp4.read_bytes(),
                 poster_jpg=jpeg(poster),
                 icon_png=to_bytes(renderer.icon()),
+                cutout_png=png_rgba(renderer.cutout()),
+                cutout_meta={"style": "blob", "palette": asdict(renderer.palette)},
             )
