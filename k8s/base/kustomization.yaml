@@ -1,0 +1,37 @@
+# 모든 환경에 공통으로 들어가는 리소스
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: study-with-me
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: study-with-me
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - api.yaml
+  - worker.yaml
+  - web.yaml
+  - ingress.yaml
+  - hpa.yaml
+  - pdb.yaml
+
+# 비밀이 아닌 설정값. 환경마다 overlay에서 덮어쓴다.
+configMapGenerator:
+  - name: app-config
+    literals:
+      - AUTO_CREATE_TABLES=false
+      - DEFAULT_TIMEZONE=Asia/Seoul
+      - MAX_UPLOAD_IMAGES=3
+      - MAX_UPLOAD_MB=10
+      - STORAGE_BACKEND=s3
+      - S3_BUCKET=study-with-me
+      - S3_REGION=ap-northeast-2
+      - QUEUE_BACKEND=celery
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - ANALYZER=heuristic
+      - GENERATOR=fake
+      - FIGURE_CANDIDATES=3
+      - GUNICORN_WORKERS=2
