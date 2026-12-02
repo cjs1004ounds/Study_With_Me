@@ -822,8 +822,17 @@
     min-width: 36px;
   }
 
-  .goal-pill .streak {
+  .goal-pill .streak,
+  .goal-pill .goal-label {
     display: none;
+  }
+
+  .glass-button {
+    padding: 0;
+  }
+
+  .study-topbar-right {
+    gap: 5px;
   }
 
   .goal-pill em,
