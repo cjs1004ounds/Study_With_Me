@@ -89,6 +89,10 @@ class Settings(BaseSettings):
     naver_client_id: str | None = None
     naver_client_secret: str | None = None
 
+    # 한 계정에 대해 이 시간(분) 안에 비밀번호를 이만큼 틀리면, 그 시간이 지날 때까지 로그인을 막는다.
+    login_fail_limit: int = 10
+    login_fail_window_min: int = 15
+
     # 비용이 드는 생성 작업 제한 (로그인한 사용자 기준)
     daily_character_limit: int = 2
     regenerate_limit: int = 3

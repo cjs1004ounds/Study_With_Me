@@ -49,6 +49,63 @@ def test_login_and_logout(client, signup):
     assert ok.json()["user"]["display_name"] == "공부왕"
 
 
+def login(client, email, password):
+    return client.post("/api/auth/login", json={"email": email, "password": password})
+
+
+def test_login_is_blocked_for_a_while_after_many_wrong_passwords(client, signup, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "login_fail_limit", 3)
+    signup()
+    signup(email="other@example.com", name="다른 사람")
+    client.post("/api/auth/logout")
+
+    codes = [login(client, "study@example.com", "wrong-pass").status_code for _ in range(4)]
+    assert codes == [401, 401, 401, 429]
+
+    # 막힌 동안에는 맞는 비밀번호도 받지 않는다.
+    blocked = login(client, "study@example.com", "pencil-1234")
+    assert blocked.status_code == 429
+    assert "15분" in blocked.json()["detail"]
+
+    # 다른 계정은 영향을 받지 않는다.
+    assert login(client, "other@example.com", "pencil-1234").status_code == 200
+
+
+def test_login_opens_again_after_the_window(client, signup, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import update
+
+    from app.config import get_settings
+    from app.db import SessionLocal
+    from app.models import UsageEvent
+
+    monkeypatch.setattr(get_settings(), "login_fail_limit", 2)
+    signup()
+    client.post("/api/auth/logout")
+    for _ in range(2):
+        login(client, "study@example.com", "wrong-pass")
+    assert login(client, "study@example.com", "pencil-1234").status_code == 429
+
+    # 틀린 기록이 정해 둔 시간보다 오래되면 다시 로그인할 수 있다.
+    with SessionLocal() as db:
+        db.execute(update(UsageEvent).values(created_at=datetime.now(UTC) - timedelta(minutes=16)))
+        db.commit()
+    assert login(client, "study@example.com", "pencil-1234").status_code == 200
+
+
+def test_unknown_email_is_not_counted(client, headers, monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "login_fail_limit", 1)
+
+    codes = [login(client, "nobody@example.com", "wrong-pass").status_code for _ in range(3)]
+
+    assert codes == [401, 401, 401]
+
+
 def test_characters_need_login(client, headers, png_bytes):
     assert client.get("/api/characters", headers=headers).json() == []
     response = client.post(
