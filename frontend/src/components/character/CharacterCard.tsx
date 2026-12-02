@@ -20,7 +20,7 @@ export default function CharacterCard({ to, manageTo, name, image, caption, stat
   return (
     <article className="character-card">
       <Link to={to} className="character-card-link">
-        <div className="character-card-media">
+        <div className={`character-card-media ${ready ? '' : 'is-source'}`}>
           {image ? <img src={image} alt="" loading="lazy" /> : <div className="character-card-empty" />}
           {!ready && (
             <span className={`status-badge ${busy ? 'is-busy' : ''} ${status === 'failed' ? 'is-error' : ''}`}>

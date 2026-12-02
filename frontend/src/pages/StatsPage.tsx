@@ -29,6 +29,12 @@ function durationText(seconds: number): string {
   return seconds < 60 ? '0분' : formatDuration(seconds * 1000)
 }
 
+/** 좁은 화면의 막대 위에 들어갈 짧은 표기 (예: 1.5시간, 40분) */
+function shortDurationText(seconds: number): string {
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}분`
+  return `${(seconds / 3600).toFixed(1).replace(/\.0$/, '')}시간`
+}
+
 function heatLevel(seconds: number): number {
   if (seconds <= 0) return 0
   if (seconds < 30 * 60) return 1
@@ -137,7 +143,14 @@ export default function StatsPage() {
         <div className={`bar-chart ${range > 7 ? 'is-dense' : ''}`}>
           {days.map((day) => (
             <div key={day.key} className="bar-column" title={`${day.key} ${durationText(day.seconds)}`}>
-              <span className="bar-value">{range === 7 && day.seconds >= 60 ? durationText(day.seconds) : ''}</span>
+              <span className="bar-value">
+                {range === 7 && day.seconds >= 60 && (
+                  <>
+                    <span className="bar-value-full">{durationText(day.seconds)}</span>
+                    <span className="bar-value-short">{shortDurationText(day.seconds)}</span>
+                  </>
+                )}
+              </span>
               <span className="bar" style={{ height: `${(day.seconds / maxDay) * 100}%` }} />
               <span className="bar-label">
                 {range === 7 ? WEEKDAYS[day.date.getDay()] : day.date.getDate() === 1 || day.date.getDay() === 1 ? `${day.date.getMonth() + 1}/${day.date.getDate()}` : ''}
@@ -205,11 +218,11 @@ export default function StatsPage() {
                 <span className="recent-date">
                   {start.getMonth() + 1}월 {start.getDate()}일 ({WEEKDAYS[start.getDay()]})
                 </span>
-                <span className="muted">
+                <span className="recent-time muted">
                   {time(start)} ~ {time(end)}
                 </span>
-                <span>{names[session.characterId] ?? '삭제된 캐릭터'}</span>
-                <strong>{durationText(session.focusSeconds)}</strong>
+                <span className="recent-character">{names[session.characterId] ?? '삭제된 캐릭터'}</span>
+                <strong className="recent-duration">{durationText(session.focusSeconds)}</strong>
               </li>
             )
           })}
