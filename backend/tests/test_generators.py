@@ -58,3 +58,23 @@ def test_collect_outputs_finds_videos_and_images():
     }
     assert [item["filename"] for item in collect_outputs(outputs, ("gifs",))] == ["loop.mp4"]
     assert len(collect_outputs(outputs, ("gifs", "images"))) == 2
+
+
+def test_s3_storage_treats_empty_values_as_unset(monkeypatch):
+    from app import storage
+    from app.config import get_settings
+
+    monkeypatch.setenv("STORAGE_BACKEND", "s3")
+    monkeypatch.setenv("S3_ENDPOINT_URL", "")
+    monkeypatch.setenv("S3_PUBLIC_URL", "")
+    monkeypatch.setenv("S3_ACCESS_KEY", "")
+    monkeypatch.setenv("S3_BUCKET", "study-bucket")
+    monkeypatch.setenv("S3_REGION", "ap-northeast-2")
+    get_settings.cache_clear()
+    storage.get_storage.cache_clear()
+    try:
+        s3 = storage.get_storage()
+        assert s3.url("a/b.png") == "https://study-bucket.s3.ap-northeast-2.amazonaws.com/a/b.png"
+    finally:
+        get_settings.cache_clear()
+        storage.get_storage.cache_clear()
