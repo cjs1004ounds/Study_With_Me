@@ -1,8 +1,16 @@
+import pytest
+
+
 def create_character(client, headers, png_bytes, **overrides):
     data = {"name": "귤이", "personality": "다정하고 차분함", "theme": "my-room", "rights_confirmed": "true"}
     data.update(overrides.pop("data", {}))
     files = overrides.pop("files", [("images", ("source.png", png_bytes(), "image/png"))])
     return client.post("/api/characters", data=data, files=files, headers=headers)
+
+
+@pytest.fixture(autouse=True)
+def _login_first(logged_in):
+    """캐릭터는 로그인해야 만들 수 있다."""
 
 
 def test_create_character(client, headers, png_bytes):
@@ -43,18 +51,25 @@ def test_rejects_non_image_file(client, headers, png_bytes):
     assert "이미지" in response.json()["detail"]
 
 
-def test_list_only_shows_own_characters(client, headers, png_bytes):
+def _switch_user(client, signup):
+    client.post("/api/auth/logout")
+    signup(email="other@example.com", name="다른 사람")
+
+
+def test_list_only_shows_own_characters(client, headers, png_bytes, signup):
     create_character(client, headers, png_bytes)
-    create_character(client, {"X-Client-Id": "someone-else-01"}, png_bytes)
+    _switch_user(client, signup)
+    create_character(client, headers, png_bytes)
 
     response = client.get("/api/characters", headers=headers)
     assert len(response.json()) == 1
 
 
-def test_other_client_cannot_read_character(client, headers, png_bytes):
+def test_other_user_cannot_read_character(client, headers, png_bytes, signup):
     character_id = create_character(client, headers, png_bytes).json()["id"]
+    _switch_user(client, signup)
 
-    response = client.get(f"/api/characters/{character_id}", headers={"X-Client-Id": "someone-else-01"})
+    response = client.get(f"/api/characters/{character_id}", headers=headers)
     assert response.status_code == 404
 
 
@@ -79,7 +94,7 @@ def test_delete_character_removes_files(client, headers, png_bytes):
 
 
 def test_rejects_invalid_client_id(client):
-    response = client.get("/api/characters", headers={"X-Client-Id": "../../etc"})
+    response = client.get("/api/sessions", headers={"X-Client-Id": "../../etc"})
     assert response.status_code == 400
 
 

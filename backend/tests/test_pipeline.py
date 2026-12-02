@@ -3,6 +3,11 @@ import pytest
 from app.generators.base import GenerationError
 
 
+@pytest.fixture(autouse=True)
+def _login_first(logged_in):
+    """캐릭터는 로그인해야 만들 수 있다."""
+
+
 @pytest.fixture
 def character_id(client, headers, png_bytes):
     files = [("images", ("source.png", png_bytes(color=(245, 160, 74)), "image/png"))]

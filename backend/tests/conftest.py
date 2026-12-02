@@ -19,6 +19,9 @@ os.environ["FAKE_WIDTH"] = "192"
 os.environ["FAKE_FPS"] = "4"
 os.environ["FAKE_SECONDS"] = "1"
 os.environ["FIGURE_CANDIDATES"] = "2"
+# 제한 자체를 확인하는 테스트 말고는 횟수 제한에 걸리지 않게 넉넉히 둔다.
+os.environ["DAILY_CHARACTER_LIMIT"] = "50"
+os.environ["REGENERATE_LIMIT"] = "50"
 
 
 @pytest.fixture
@@ -49,3 +52,24 @@ def png_bytes():
 @pytest.fixture
 def headers():
     return {"X-Client-Id": "test-client-0001"}
+
+
+@pytest.fixture
+def signup(client, headers):
+    """이메일로 가입해서 로그인한 상태를 만든다. TestClient가 쿠키를 기억한다."""
+
+    def make(email="study@example.com", password="pencil-1234", name="공부왕"):
+        response = client.post(
+            "/api/auth/signup",
+            json={"email": email, "password": password, "display_name": name},
+            headers=headers,
+        )
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    return make
+
+
+@pytest.fixture
+def logged_in(signup):
+    return signup()

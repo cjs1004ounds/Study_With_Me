@@ -5,30 +5,34 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 
 from ..config import get_settings
-from ..deps import ClientId, DbSession, StorageDep
+from ..deps import CurrentUser, DbSession, RequiredUser, StorageDep
 from ..generators.profile import CharacterProfile
 from ..images import InvalidImage, normalize_upload
 from ..models import Asset, AssetType, Character
 from ..pipeline import service
 from ..schemas import CharacterOut, CharacterSummary, CharacterUpdate, FigureSelect, RegenerateRequest
 from ..serializers import character_out, character_summary
+from ..usage import use_creation, use_regeneration
 
 router = APIRouter(prefix="/api/characters", tags=["characters"])
 
 THEMES = {"my-room", "classroom", "cafe", "library"}
 
 
-def get_owned_character(db: DbSession, character_id: str, client_id: str) -> Character:
+def get_owned_character(db: DbSession, character_id: str, owner_id: str) -> Character:
     character = db.get(Character, character_id)
-    if character is None or character.owner_id != client_id:
+    if character is None or character.owner_id != owner_id:
         raise HTTPException(status_code=404, detail="캐릭터를 찾을 수 없어요.")
     return character
 
 
 @router.get("", response_model=list[CharacterSummary])
-def list_characters(db: DbSession, client_id: ClientId, storage: StorageDep):
+def list_characters(db: DbSession, user: CurrentUser, storage: StorageDep):
+    # 로그인하지 않으면 기본 캐릭터만 쓸 수 있다.
+    if user is None:
+        return []
     characters = db.scalars(
-        select(Character).where(Character.owner_id == client_id).order_by(Character.created_at.desc())
+        select(Character).where(Character.owner_id == user.owner_key).order_by(Character.created_at.desc())
     ).all()
     return [character_summary(character, storage) for character in characters]
 
@@ -36,7 +40,7 @@ def list_characters(db: DbSession, client_id: ClientId, storage: StorageDep):
 @router.post("", response_model=CharacterOut, status_code=status.HTTP_201_CREATED)
 async def create_character(
     db: DbSession,
-    client_id: ClientId,
+    user: RequiredUser,
     storage: StorageDep,
     name: Annotated[str, Form(min_length=1, max_length=40)],
     images: Annotated[list[UploadFile], File(description="캐릭터 이미지 1~3장")],
@@ -62,8 +66,11 @@ async def create_character(
         except InvalidImage as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    # 하루 생성 횟수를 넘으면 여기서 멈춘다. (이미지를 저장하기 전에 확인)
+    use_creation(db, user)
+
     character = Character(
-        owner_id=client_id,
+        owner_id=user.owner_key,
         name=name.strip(),
         personality=personality.strip(),
         theme=theme,
@@ -91,8 +98,8 @@ async def create_character(
 
 
 @router.get("/{character_id}", response_model=CharacterOut)
-def get_character(character_id: str, db: DbSession, client_id: ClientId, storage: StorageDep):
-    return character_out(get_owned_character(db, character_id, client_id), storage)
+def get_character(character_id: str, db: DbSession, user: RequiredUser, storage: StorageDep):
+    return character_out(get_owned_character(db, character_id, user.owner_key), storage)
 
 
 @router.patch("/{character_id}", response_model=CharacterOut)
@@ -100,10 +107,10 @@ def update_character(
     character_id: str,
     payload: CharacterUpdate,
     db: DbSession,
-    client_id: ClientId,
+    user: RequiredUser,
     storage: StorageDep,
 ):
-    character = get_owned_character(db, character_id, client_id)
+    character = get_owned_character(db, character_id, user.owner_key)
     changes = payload.model_dump(exclude_unset=True)
     if "theme" in changes and changes["theme"] not in THEMES:
         raise HTTPException(status_code=400, detail="지원하지 않는 방 테마예요.")
@@ -115,8 +122,8 @@ def update_character(
 
 
 @router.delete("/{character_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_character(character_id: str, db: DbSession, client_id: ClientId, storage: StorageDep):
-    character = get_owned_character(db, character_id, client_id)
+def delete_character(character_id: str, db: DbSession, user: RequiredUser, storage: StorageDep):
+    character = get_owned_character(db, character_id, user.owner_key)
     keys = [asset.storage_key for asset in character.assets]
     db.delete(character)
     db.commit()
@@ -127,9 +134,9 @@ def delete_character(character_id: str, db: DbSession, client_id: ClientId, stor
 
 
 @router.post("/{character_id}/generate", response_model=CharacterOut)
-def start_generation(character_id: str, db: DbSession, client_id: ClientId, storage: StorageDep):
+def start_generation(character_id: str, db: DbSession, user: RequiredUser, storage: StorageDep):
     """업로드한 이미지 분석부터 시작한다."""
-    character = get_owned_character(db, character_id, client_id)
+    character = get_owned_character(db, character_id, user.owner_key)
     service.start_step(db, character, "analyze", storage)
     return character_out(character, storage)
 
@@ -139,18 +146,18 @@ def update_profile(
     character_id: str,
     profile: CharacterProfile,
     db: DbSession,
-    client_id: ClientId,
+    user: RequiredUser,
     storage: StorageDep,
 ):
-    character = get_owned_character(db, character_id, client_id)
+    character = get_owned_character(db, character_id, user.owner_key)
     service.update_profile(db, character, profile)
     return character_out(character, storage)
 
 
 @router.post("/{character_id}/profile/confirm", response_model=CharacterOut)
-def confirm_profile(character_id: str, db: DbSession, client_id: ClientId, storage: StorageDep):
+def confirm_profile(character_id: str, db: DbSession, user: RequiredUser, storage: StorageDep):
     """프로필을 확정하고 피규어 이미지 후보를 만든다."""
-    character = get_owned_character(db, character_id, client_id)
+    character = get_owned_character(db, character_id, user.owner_key)
     service.start_step(db, character, "figure", storage)
     return character_out(character, storage)
 
@@ -160,11 +167,11 @@ def choose_figure(
     character_id: str,
     payload: FigureSelect,
     db: DbSession,
-    client_id: ClientId,
+    user: RequiredUser,
     storage: StorageDep,
 ):
     """피규어 후보 중 하나를 고르고 루프 영상을 만든다."""
-    character = get_owned_character(db, character_id, client_id)
+    character = get_owned_character(db, character_id, user.owner_key)
     service.select_figure(db, character, payload.asset_id)
     service.start_step(db, character, "loops", storage)
     return character_out(character, storage)
@@ -175,23 +182,24 @@ def regenerate(
     character_id: str,
     payload: RegenerateRequest,
     db: DbSession,
-    client_id: ClientId,
+    user: RequiredUser,
     storage: StorageDep,
 ):
-    character = get_owned_character(db, character_id, client_id)
+    character = get_owned_character(db, character_id, user.owner_key)
+    use_regeneration(db, user, character.id)
     service.start_step(db, character, payload.step, storage)
     return character_out(character, storage)
 
 
 @router.post("/{character_id}/approve", response_model=CharacterOut)
-def approve(character_id: str, db: DbSession, client_id: ClientId, storage: StorageDep):
-    character = get_owned_character(db, character_id, client_id)
+def approve(character_id: str, db: DbSession, user: RequiredUser, storage: StorageDep):
+    character = get_owned_character(db, character_id, user.owner_key)
     service.approve(db, character)
     return character_out(character, storage)
 
 
 @router.post("/{character_id}/retry", response_model=CharacterOut)
-def retry(character_id: str, db: DbSession, client_id: ClientId, storage: StorageDep):
-    character = get_owned_character(db, character_id, client_id)
+def retry(character_id: str, db: DbSession, user: RequiredUser, storage: StorageDep):
+    character = get_owned_character(db, character_id, user.owner_key)
     service.retry(db, character, storage)
     return character_out(character, storage)
