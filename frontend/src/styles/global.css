@@ -73,7 +73,6 @@ textarea {
   padding: 14px 32px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: blur(10px);
 }
 
 .brand {
@@ -174,7 +173,7 @@ textarea {
 
 .button-primary:active,
 .button-secondary:active {
-  transform: translateY(1px);
+  transform: scale(0.97);
 }
 
 .button-primary:disabled,

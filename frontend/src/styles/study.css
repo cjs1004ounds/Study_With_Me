@@ -1,6 +1,7 @@
 .study {
-  --glass: rgba(255, 250, 243, 0.84);
-  --glass-strong: rgba(255, 250, 243, 0.94);
+  /* 움직이는 장면 위에 흐림 효과를 쓰면 매 프레임 다시 계산해야 해서, 거의 불투명한 종이 느낌으로 둔다. */
+  --glass: rgba(255, 250, 243, 0.93);
+  --glass-strong: rgba(255, 251, 245, 0.98);
   --glass-border: rgba(255, 255, 255, 0.55);
 
   position: fixed;
@@ -123,13 +124,13 @@
   border-radius: 999px;
   border: 1px solid var(--glass-border);
   background: var(--glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   color: var(--text);
   cursor: pointer;
   font-weight: 600;
   font-size: 14px;
-  transition: background 0.15s ease;
+  transition:
+    background 0.15s ease,
+    transform 0.1s ease;
 }
 
 .glass-button.with-label {
@@ -138,7 +139,11 @@
 
 .glass-button:hover,
 .glass-button.is-active {
-  background: var(--glass-strong);
+  background: #fffdf9;
+}
+
+.glass-button:active {
+  transform: scale(0.95);
 }
 
 .glass-button.is-active {
@@ -154,8 +159,6 @@
   border-radius: 999px;
   border: 1px solid var(--glass-border);
   background: var(--glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   font-size: 14px;
   white-space: nowrap;
 }
@@ -207,8 +210,6 @@
   border-radius: 22px;
   border: 1px solid var(--glass-border);
   background: var(--glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 12px 40px rgba(30, 22, 18, 0.22);
 }
 
@@ -372,8 +373,6 @@
   border-radius: 999px;
   border: 1px solid var(--glass-border);
   background: var(--glass);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   font-size: 14px;
   transition: opacity 0.6s ease;
 }
@@ -427,8 +426,6 @@
   padding: 12px 16px;
   border-radius: 14px;
   background: rgba(30, 22, 18, 0.5);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   color: #fdf8f1;
   font-size: 13px;
   transition: opacity 0.6s ease;
@@ -483,8 +480,6 @@
   border-radius: 22px;
   border: 1px solid var(--glass-border);
   background: var(--glass-strong);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
   box-shadow: 0 16px 48px rgba(30, 22, 18, 0.25);
   opacity: 0;
   transform: translateX(16px);

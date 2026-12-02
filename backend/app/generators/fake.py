@@ -20,7 +20,7 @@ def _blend(color: str, target: str, t: float) -> str:
 
 
 class FakeGenerator:
-    def __init__(self, delay_sec: float = 2.0, width: int = 1280, fps: int = 24, seconds: float = 4) -> None:
+    def __init__(self, delay_sec: float = 2.0, width: int = 1280, fps: int = 30, seconds: float = 6) -> None:
         self.delay_sec = delay_sec
         self.width = width
         self.fps = fps

@@ -35,8 +35,9 @@ const placeholder = (file: string) => `${import.meta.env.BASE_URL}placeholder/${
 export const DEMO_CHARACTER: StudyCharacter = {
   id: 'demo',
   name: '귤이',
-  studyLoop: { webm: placeholder('study.webm'), mp4: placeholder('study.mp4') },
-  breakLoop: { webm: placeholder('break.webm'), mp4: placeholder('break.mp4') },
+  // 기본 캐릭터는 방 장면으로만 보여 주므로 영상이 없다.
+  studyLoop: {},
+  breakLoop: {},
   poster: placeholder('poster.jpg'),
   icon: placeholder('icon.png'),
   look: { kind: 'blob', palette: TANGERINE },
