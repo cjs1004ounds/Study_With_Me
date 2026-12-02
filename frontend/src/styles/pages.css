@@ -1063,3 +1063,203 @@
   gap: 8px;
   margin-top: 12px;
 }
+
+/* 로그인 */
+.auth-page {
+  align-items: center;
+  padding: 32px 0 48px;
+}
+
+.auth-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(100%, 400px);
+}
+
+.auth-card h1 {
+  margin: 0 0 6px;
+}
+
+.auth-icon {
+  display: block;
+  margin-bottom: 14px;
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.auth-card header p {
+  margin: 0;
+}
+
+.auth-social {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 카카오, 네이버 로그인 버튼은 각 회사의 디자인 가이드 색을 따른다. */
+.social-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  border-radius: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.1s ease;
+}
+
+.social-button:active {
+  transform: scale(0.98);
+}
+
+.social-button.is-kakao {
+  background: #fee500;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.social-button.is-naver {
+  background: #03c75a;
+  color: #fff;
+}
+
+.social-mark {
+  display: inline-flex;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.auth-form .field-hint {
+  font-style: normal;
+  font-weight: 400;
+}
+
+.auth-form .button-primary {
+  height: 48px;
+  margin-top: 4px;
+}
+
+.auth-switch {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link-button.is-danger {
+  color: #b5432f;
+}
+
+/* 내 계정 */
+.account-page {
+  max-width: 560px;
+}
+
+.account-page h1 {
+  margin: 0;
+}
+
+.account-info {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+
+.account-info div {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.account-info dt {
+  color: var(--text-muted);
+}
+
+.account-info dd {
+  margin: 0;
+}
+
+.account-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.account-danger {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.account-danger h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.account-danger p {
+  margin: 0;
+}
+
+.button-danger {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #b5432f;
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .account-info div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

@@ -11,6 +11,8 @@ const StudyCharacterPage = lazy(() => import('./pages/StudyCharacterPage'))
 const CreateCharacterPage = lazy(() => import('./pages/CreateCharacterPage'))
 const CharacterPage = lazy(() => import('./pages/CharacterPage'))
 const StatsPage = lazy(() => import('./pages/StatsPage'))
+const LoginPage = lazy(() => import('./pages/LoginPage'))
+const AccountPage = lazy(() => import('./pages/AccountPage'))
 
 export default function App() {
   return (
@@ -23,6 +25,8 @@ export default function App() {
           <Route path="/characters/new" element={<CreateCharacterPage />} />
           <Route path="/characters/:characterId" element={<CharacterPage />} />
           <Route path="/stats" element={<StatsPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/account" element={<AccountPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
