@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { DESK_EDGE_Y, SEAT_CENTER_X, SIT_HEIGHT, boxStyle, stageBox, stageScale } from './stage'
+import { DESK_EDGE_Y, SEAT_CENTER_X, SEAT_DROP, SIT_HEIGHT, boxStyle, stageBox, stageScale } from './stage'
 
 const study = { width: 584, height: 510, edge: 486, centerX: 292 }
 
@@ -30,9 +30,9 @@ describe('stageBox', () => {
     const scale = stageScale(study)
     // 팔을 들어서 위로 더 길게 잘린 영상
     const rest = { width: 640, height: 600, edge: 576, centerX: 320 }
-    const box = stageBox(rest, scale)
+    const box = stageBox(rest, scale, SEAT_DROP)
 
-    expect(box.top + rest.edge * scale).toBeCloseTo(DESK_EDGE_Y)
+    expect(box.top + rest.edge * scale).toBeCloseTo(DESK_EDGE_Y + SEAT_DROP)
     expect(box.left + rest.centerX * scale).toBeCloseTo(SEAT_CENTER_X)
   })
 })

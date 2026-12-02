@@ -32,7 +32,7 @@ import { useFullscreen, useIdle, useWakeLock } from '../hooks/useScreenHelpers'
 import { useSoundEngine } from '../hooks/useSoundEngine'
 import { useStudyTimer } from '../hooks/useStudyTimer'
 import { useTasks } from '../hooks/useTasks'
-import { DEMO_CHARACTER, pickLine, type StudyCharacter } from '../lib/characters'
+import { DEMO_CHARACTER, pickLine, speaksPolitely, type StudyCharacter } from '../lib/characters'
 import { josa } from '../lib/korean'
 import { restTipAt } from '../lib/restTips'
 import { hasVideo, newlyUnlocked, resolveTime, resolveWeather } from '../lib/room'
@@ -125,11 +125,16 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
     if (!unlockNews) return
     const names = unlockNews.join(', ')
     const timeout = window.setTimeout(() => {
-      say(`방에 ${josa(names, '이', '가')} 생겼어! 꾸미기에서 볼 수 있어.`)
+      const news = josa(names, '이', '가')
+      say(
+        speaksPolitely(character.lines)
+          ? `방에 ${news} 생겼어요! 꾸미기에서 볼 수 있어요.`
+          : `방에 ${news} 생겼어! 꾸미기에서 볼 수 있어.`,
+      )
       setUnlockNews(null)
     }, 4500)
     return () => window.clearTimeout(timeout)
-  }, [unlockNews, say])
+  }, [unlockNews, say, character.lines])
   const { state } = timer
   const isRunning = state.status === 'running'
   const isBreak = state.phase !== 'focus'
