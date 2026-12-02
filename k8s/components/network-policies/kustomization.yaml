@@ -1,0 +1,6 @@
+# 파드끼리 필요한 연결만 허용한다. (k3s는 NetworkPolicy를 기본으로 지원한다)
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - policies.yaml
