@@ -197,6 +197,11 @@
 }
 
 /* 타이머 카드 */
+/* 넓은 화면에서는 타이머와 왼쪽 아래 묶음을 따로따로 놓는다. */
+.study-bottom {
+  display: contents;
+}
+
 .study-timer-slot {
   position: absolute;
   right: 28px;
@@ -1017,10 +1022,21 @@
     display: none;
   }
 
-  .study-timer-slot {
+  /* 타이머 카드의 높이가 구간마다 달라서, 그 위의 대화창과 할 일은 높이를 정해 두지 않고 쌓는다. */
+  .study-bottom {
+    position: absolute;
     left: 12px;
     right: 12px;
     bottom: 12px;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 10px;
+    pointer-events: none;
+  }
+
+  .study-timer-slot {
+    position: static;
+    pointer-events: auto;
   }
 
   .timer-card {
@@ -1071,10 +1087,12 @@
   }
 
   .study-bottom-left {
-    left: 12px;
-    right: 12px;
-    bottom: 224px;
+    position: static;
     max-width: none;
+  }
+
+  .study-bottom-left > :not(.dialogue-slot) {
+    pointer-events: auto;
   }
 }
 
