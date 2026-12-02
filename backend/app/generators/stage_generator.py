@@ -17,7 +17,15 @@ from PIL import Image
 from .base import GenerationError, LoopSet
 from .fal import FalClient, _data_uri
 from .media import jpeg
-from .stage import KeyedClip, fit_stage, is_stage_picture, key_clip, poster_from, stage_template
+from .stage import (
+    KeyedClip,
+    check_stage_picture,
+    fit_stage,
+    is_stage_picture,
+    key_clip,
+    poster_from,
+    stage_template,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +135,8 @@ class StageGenerator:
         return self.client.download(url)
 
     def make_loops(self, figure_png: bytes, profile: dict, theme: str) -> LoopSet:
+        # 영상은 만들 때마다 돈이 든다. 배경을 뺄 수 없는 그림이면 만들기 전에 멈춘다.
+        check_stage_picture(figure_png)
         image_uri = _data_uri(figure_png)
         clips: dict[str, KeyedClip] = {}
         with tempfile.TemporaryDirectory() as tmp:

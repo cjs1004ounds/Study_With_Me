@@ -163,8 +163,12 @@ export interface Usage {
   created_today: number
   regenerate_limit: number
   resets_at: string
-  /** scene이면 캐릭터가 책상에 앉아 있는 가로 그림 한 장을 받는다. */
-  source_kind: 'character' | 'scene'
+  /**
+   * 만드는 방식.
+   * scene: 캐릭터가 책상에 앉아 있는 가로 그림 한 장을 받아서 그대로 영상으로 만든다.
+   * stage: 캐릭터 그림을 받아서 책상에 앉은 모습을 새로 그리고, 캐릭터만 움직이게 만든다.
+   */
+  source_kind: 'character' | 'scene' | 'stage'
   /** 이번 달에 더 만들 수 있는 영상 수. 제한이 없으면 null */
   videos_left: number | null
 }

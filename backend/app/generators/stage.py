@@ -148,6 +148,18 @@ def key_frame(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, int | None]:
     return color, alpha, (int(rows[0]) if len(rows) else None)
 
 
+def check_stage_picture(raw: bytes) -> None:
+    """영상을 만들기 전에 그림에서 배경과 책상이 제대로 빠지는지 본다. 돈을 쓴 뒤에 실패하지 않게 한다."""
+    with Image.open(BytesIO(raw)) as image:
+        frame = np.asarray(image.convert("RGB"))
+    _, alpha, edge = key_frame(frame)
+    if edge is None:
+        raise GenerationError("그림에서 책상을 찾지 못했어요. 초록 배경과 자홍 책상이 있는 그림인지 확인해 주세요.")
+    share = float((alpha[:edge] > 0.5).mean())
+    if not 0.02 < share < 0.85:
+        raise GenerationError("배경을 깔끔하게 뺄 수 없는 그림이에요. 캐릭터에 초록색이나 자홍색이 많으면 잘 안 돼요.")
+
+
 def _clean_below(alpha: np.ndarray, edge: int) -> None:
     """책상선 아래에는 손과 소매처럼 덩어리진 것만 남긴다. 책상 테두리의 가는 선과 밝은 띠가 여기서 걸러진다."""
     top = max(edge - 8, 0)

@@ -234,6 +234,20 @@ def test_loops_are_keyed_and_described_for_the_room(stage_mp4):
     assert Image.open(BytesIO(loops.poster_jpg)).format == "JPEG"
 
 
+def test_a_picture_that_cannot_be_keyed_stops_before_paying(stage_mp4):
+    server = FakeFal(video=stage_mp4, statuses=("COMPLETED",))
+    generator = make_generator(server)
+
+    # 책상이 없는 그림
+    with pytest.raises(GenerationError, match="책상"):
+        generator.make_loops(png(Image.new("RGB", (640, 352), GREEN)), {}, "my-room")
+    # 캐릭터가 없는 빈 무대
+    with pytest.raises(GenerationError, match="깔끔하게"):
+        generator.make_loops(stage_template(), {}, "my-room")
+
+    assert server.submitted == []
+
+
 def test_painter_sends_the_template_first_and_reads_the_picture():
     seen: list[httpx.Request] = []
     picture = png(stage_frame())
