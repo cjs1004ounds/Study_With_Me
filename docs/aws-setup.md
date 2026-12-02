@@ -18,7 +18,7 @@ EC2 → 인스턴스 → **인스턴스 시작**
 | AMI | Ubuntu Server 26.04 LTS (64비트 x86) | 콘솔 기본값. k3s 정상 동작 |
 | 인스턴스 유형 | `t3.small` (2 vCPU, 2GB) | 한 달 약 26달러. 스왑 2GB를 붙이고 앱을 한 개씩만 띄워요. 부족하면 `t3.medium`(4GB, 약 45달러)으로 올려요 |
 | 키 페어 | **새 키 페어 생성** → 이름 `lampling`, ED25519, `.pem` | 서버 접속 열쇠. 다시 받을 수 없으니 잘 보관하세요 |
-| 스토리지 | 30GiB, gp3 | 이미지, 영상, DB가 저장돼요 |
+| 스토리지 | 30GiB, gp3 | 컨테이너 이미지와 DB가 저장돼요 |
 
 **네트워크 설정 → 편집**
 
@@ -95,7 +95,79 @@ Porkbun → Domain Management → `lampling.study`의 **DNS**에서 기본으로
 
 를 추가해요. 반영까지 몇 분에서 몇 시간 걸릴 수 있어요. `nslookup lampling.study`로 IP가 나오면 준비된 거예요.
 
-## 5. 비용 줄이기
+## 5. 파일 저장소 (S3 버킷과 IAM 역할)
+
+올린 이미지와 만든 영상은 S3에 저장해요. 액세스 키는 만들지 않고, EC2에 IAM 역할을 붙여서 서버만 버킷에 접근하게 해요.
+
+### 5-1. 버킷 만들기
+
+S3 → **버킷 만들기**
+
+| 항목 | 값 |
+| --- | --- |
+| 리전 | 아시아 태평양(서울) |
+| 버킷 이름 | `lampling-study-files` |
+| 객체 소유권 | ACL 비활성화됨 (기본값) |
+| 퍼블릭 액세스 차단 | **모든 퍼블릭 액세스 차단**을 끄고, 아래 4개 중 **위의 2개(ACL 관련)만 체크** |
+| 버전 관리, 암호화 | 기본값 |
+
+퍼블릭 액세스 차단에서 아래 2개(버킷 정책 관련)를 꺼야 다음 단계의 버킷 정책을 넣을 수 있어요. 경고 문구의 확인란에 체크해요.
+
+버킷 이름은 전 세계에서 하나뿐이어야 해요. 다른 이름을 쓰면 `k8s/overlays/k3s/kustomization.yaml`의 `S3_BUCKET`과 아래 정책의 이름도 같이 바꿔요.
+
+### 5-2. 생성 결과만 공개하기
+
+버킷 → **권한** → **버킷 정책** → 편집에 붙여 넣어요. `public/` 아래 파일만 누구나 읽을 수 있고, 원본 이미지가 있는 `private/`은 공개되지 않아요.
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PublicReadResults",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:GetObject",
+      "Resource": "arn:aws:s3:::lampling-study-files/public/*"
+    }
+  ]
+}
+```
+
+### 5-3. 서버용 IAM 역할 만들기
+
+IAM → 역할 → **역할 생성**
+
+1. 신뢰할 수 있는 엔터티 유형 **AWS 서비스**, 사용 사례 **EC2** → 다음
+2. 권한 정책은 고르지 않고 다음
+3. 역할 이름 `lampling-ec2` → 역할 생성
+4. 만든 역할 → **권한 추가 → 인라인 정책 생성** → JSON에 아래를 붙여 넣고, 정책 이름 `lampling-files`로 저장
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Resource": "arn:aws:s3:::lampling-study-files/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::lampling-study-files"
+    }
+  ]
+}
+```
+
+### 5-4. 서버에 역할 붙이기
+
+EC2 → 인스턴스 → `lampling` 선택 → 작업 → 보안 → **IAM 역할 수정** → `lampling-ec2` → IAM 역할 업데이트
+
+서버를 다시 시작하지 않아도 바로 적용돼요.
+
+## 6. 비용 줄이기
 
 - 서버 크기는 **중지 → 작업 → 인스턴스 설정 → 인스턴스 유형 변경 → 시작**으로 몇 분 만에 바꿀 수 있어요. 데이터는 그대로 남아요.
 

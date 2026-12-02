@@ -10,6 +10,7 @@ resources:
 
 components:
   - ../../components/datastores
+  - ../../components/minio
   - ../../components/network-policies
 
 images:

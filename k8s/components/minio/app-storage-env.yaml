@@ -1,0 +1,11 @@
+# api와 worker가 MinIO 계정으로 저장소에 접속하게 한다.
+- op: add
+  path: /spec/template/spec/containers/0/env/-
+  value:
+    name: S3_ACCESS_KEY
+    value: $(MINIO_ROOT_USER)
+- op: add
+  path: /spec/template/spec/containers/0/env/-
+  value:
+    name: S3_SECRET_KEY
+    value: $(MINIO_ROOT_PASSWORD)

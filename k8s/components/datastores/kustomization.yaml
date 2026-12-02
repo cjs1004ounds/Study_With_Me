@@ -1,22 +1,20 @@
-# 클러스터 안에서 PostgreSQL, Redis, MinIO를 함께 돌리는 구성
+# 클러스터 안에서 PostgreSQL, Redis를 함께 돌리는 구성
 # EC2 한 대(k3s)나 내 컴퓨터(k3d)처럼 관리형 DB 없이 쓸 때 overlay에서 불러온다.
+# 파일 저장소는 여기에 없다. 운영은 AWS S3를, 내 컴퓨터는 components/minio를 쓴다.
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 
 resources:
   - postgres.yaml
   - redis.yaml
-  - minio.yaml
-  - storage-route.yaml
 
 configMapGenerator:
   - name: app-config
     behavior: merge
     literals:
-      - S3_ENDPOINT_URL=http://minio:9000
       - CELERY_BROKER_URL=redis://redis:6379/0
 
-# api와 worker가 DB, 저장소 비밀번호를 datastore-secrets 하나에서 같이 쓰도록 연결한다.
+# api와 worker가 DB 비밀번호를 datastore-secrets에서 읽도록 연결한다.
 patches:
   - target:
       kind: Deployment

@@ -10,7 +10,3 @@
   value:
     - name: DATABASE_URL
       value: postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
-    - name: S3_ACCESS_KEY
-      value: $(MINIO_ROOT_USER)
-    - name: S3_SECRET_KEY
-      value: $(MINIO_ROOT_PASSWORD)

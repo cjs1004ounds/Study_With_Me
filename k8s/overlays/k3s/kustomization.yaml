@@ -1,5 +1,5 @@
 # EC2 한 대에 k3s를 설치해서 운영하는 구성
-# DB, Redis, 저장소도 같은 서버 안에서 돌리고, HTTPS는 cert-manager가 Let's Encrypt로 발급한다.
+# DB, Redis는 같은 서버 안에서 돌리고, 파일은 AWS S3에 저장한다. HTTPS는 cert-manager가 Let's Encrypt로 발급한다.
 #
 # 처음 한 번:
 #   cp app.env.example app.env             # 로그인 키 등 채우기
@@ -42,9 +42,11 @@ configMapGenerator:
       - PUBLIC_BASE_URL=https://SITE_HOST
       - FRONTEND_URL=https://SITE_HOST
       - CORS_ORIGINS=https://SITE_HOST
-      - S3_PUBLIC_URL=https://SITE_HOST/storage
       - COOKIE_SECURE=true
       - GUNICORN_WORKERS=2
+      # 파일은 AWS S3에 저장한다. 접근 권한은 EC2에 붙인 IAM 역할로 받아서 키를 따로 넣지 않는다.
+      # 버킷 이름을 바꾸면 버킷 정책과 IAM 역할의 정책도 같이 바꿔야 한다. (docs/aws-setup.md)
+      - S3_BUCKET=lampling-study-files
 
 secretGenerator:
   - name: app-secrets
@@ -74,7 +76,6 @@ replacements:
           - data.PUBLIC_BASE_URL
           - data.FRONTEND_URL
           - data.CORS_ORIGINS
-          - data.S3_PUBLIC_URL
         options:
           delimiter: /
           index: 2
@@ -157,16 +158,3 @@ patches:
           - hosts:
               - SITE_HOST
             secretName: site-tls
-  - target:
-      kind: Ingress
-      name: storage
-    patch: |-
-      - op: add
-        path: /spec/tls
-        value:
-          - hosts:
-              - SITE_HOST
-            secretName: site-tls
-      - op: replace
-        path: /metadata/annotations/traefik.ingress.kubernetes.io~1router.middlewares
-        value: study-with-me-redirect-https@kubernetescrd,study-with-me-storage-path@kubernetescrd
