@@ -22,6 +22,16 @@ const MARGIN = 4
 const HOLD = 4
 const GONE = HOLD + 1
 
+/**
+ * 손이 있는지 볼 두 높이 (책상선에서 아래로 몇 칸인지).
+ * 책상선 바로 아래는 지우다 남은 선이 있을 수 있어서 조금 띄우고, 손등 높이 안에서 두 곳을 본다.
+ */
+export function reachRows(height: number): [number, number] {
+  const near = Math.max(2, Math.round(height * 0.006))
+  const far = Math.max(near + 2, Math.round(height * 0.014))
+  return [near, far]
+}
+
 export function createHandMask(width: number): HandMask {
   return { level: new Uint8Array(width), age: new Uint8Array(width).fill(GONE) }
 }
