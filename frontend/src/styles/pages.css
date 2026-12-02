@@ -564,6 +564,22 @@
   gap: 14px;
 }
 
+.speech-field {
+  gap: 8px;
+}
+
+.speech-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.speech-actions .field-hint {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
 .field {
   display: flex;
   flex-direction: column;

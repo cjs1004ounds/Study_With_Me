@@ -96,6 +96,14 @@ export interface ProfileLines {
   rest: string[]
   resume: string[]
   finish: string[]
+  /** 할 일 하나를 끝냈을 때. 예전에 만든 프로필에는 없다. */
+  task_done?: string[]
+}
+
+export interface LineSuggestion {
+  /** 서버가 읽어 낸 말투 이름. 예: 다정한 존댓말 */
+  speech_style: string
+  lines: ProfileLines
 }
 
 export interface CharacterProfile {
@@ -201,6 +209,11 @@ export const api = {
   startGeneration: (id: string) => request<CharacterDetail>(`/api/characters/${id}/generate`, { method: 'POST' }),
   updateProfile: (id: string, profile: CharacterProfile) =>
     request<CharacterDetail>(`/api/characters/${id}/profile`, { method: 'PUT', body: JSON.stringify(profile) }),
+  suggestLines: (id: string, speechStyle: string) =>
+    request<LineSuggestion>(`/api/characters/${id}/profile/lines`, {
+      method: 'POST',
+      body: JSON.stringify({ speech_style: speechStyle }),
+    }),
   confirmProfile: (id: string) => request<CharacterDetail>(`/api/characters/${id}/profile/confirm`, { method: 'POST' }),
   chooseFigure: (id: string, assetId: string) =>
     request<CharacterDetail>(`/api/characters/${id}/figure`, {

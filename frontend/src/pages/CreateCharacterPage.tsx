@@ -182,6 +182,10 @@ export default function CreateCharacterPage() {
             onChange={(event) => setPersonality(event.target.value)}
             placeholder="램플링이 어떤 말투로 응원해 주면 좋을지 적어 주세요."
           />
+          <p className="field-hint">
+            존댓말이나 반말, 그리고 다정함, 밝음, 차분함, 무뚝뚝함 같은 분위기를 적으면 대사에 반영돼요. 대사는 다음 단계에서
+            고칠 수 있어요.
+          </p>
           <div className="chip-row">
             {PERSONALITY_EXAMPLES.map((example) => (
               <button

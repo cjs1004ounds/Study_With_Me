@@ -30,8 +30,11 @@ export function selectedAsset(character: CharacterDetail, type: Asset['type']): 
 /** 서버의 캐릭터 정보를 공부 화면에서 쓰는 형태로 바꾼다. */
 export function toStudyCharacter(character: CharacterDetail): StudyCharacter {
   const lines = character.profile?.lines
-  const pick = (key: keyof StudyCharacter['lines']) =>
-    lines?.[key]?.filter(Boolean).length ? lines[key].filter(Boolean) : DEMO_CHARACTER.lines[key]
+  // 비어 있거나 예전 프로필이라 없는 대사는 기본 대사로 채운다.
+  const pick = (key: keyof StudyCharacter['lines']) => {
+    const written = lines?.[key]?.filter(Boolean) ?? []
+    return written.length ? written : DEMO_CHARACTER.lines[key]
+  }
 
   return {
     id: character.id,
@@ -47,6 +50,7 @@ export function toStudyCharacter(character: CharacterDetail): StudyCharacter {
       rest: pick('rest'),
       resume: pick('resume'),
       finish: pick('finish'),
+      task_done: pick('task_done'),
     },
   }
 }

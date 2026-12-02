@@ -11,7 +11,8 @@ import httpx
 from PIL import Image
 
 from .base import GenerationError
-from .profile import CharacterProfile, Lines, Palette, default_lines
+from .profile import CharacterProfile, Lines, Palette
+from .speech import detect_speech, lines_for
 
 KEYWORD_SPLIT = re.compile(r"[,\n/|]+|\s{2,}")
 
@@ -97,19 +98,20 @@ def _keywords(personality: str) -> list[str]:
 
 
 class HeuristicAnalyzer:
-    """외부 API 없이 색만 뽑아 내는 기본 분석기. 성격과 말투는 사용자가 적은 내용을 그대로 쓴다."""
+    """외부 API 없이 색을 뽑고, 사용자가 적은 설명의 낱말을 보고 말투를 정하는 기본 분석기."""
 
     def analyze(self, images: list[bytes], name: str, personality: str) -> dict:
         colors = dominant_colors(images[0])
         keywords = _keywords(personality)
+        speech = detect_speech(personality)
         profile = CharacterProfile(
             summary=_summary(name, personality, colors[0]),
             appearance=[f"주요 색상 {colors[0]}", f"보조 색상 {colors[1]}"],
             palette=Palette(primary=colors[0], secondary=colors[1], accent=colors[2]),
             personality_keywords=keywords,
-            speech_style="다정한 반말",
+            speech_style=speech.label,
             props=["노트", "연필", "머그컵"],
-            lines=default_lines(name),
+            lines=lines_for(name, speech),
             image_prompt=(
                 f"3D figurine style character named {name}, sitting at a wooden desk, studying, "
                 f"soft warm lighting, main color {colors[0]}, cozy room"
@@ -131,11 +133,13 @@ SYSTEM_PROMPT = """너는 캐릭터 이미지를 보고 공부 친구 캐릭터 
     "start": ["집중을 시작할 때 할 말 3개"],
     "rest": ["쉬는 시간이 시작될 때 할 말 3개"],
     "resume": ["다시 집중할 때 할 말 3개"],
-    "finish": ["공부를 마칠 때 할 말 3개"]
+    "finish": ["공부를 마칠 때 할 말 3개"],
+    "task_done": ["할 일 하나를 끝냈을 때 할 말 3개"]
   },
   "image_prompt": "영어로 쓴 이미지 생성 프롬프트. 3D figurine style, 책상 앞에 앉아 공부하는 정면 구도, 외형 특징 포함"
 }
 대사는 한국어로, 사용자가 적은 성격과 말투를 따르고 한 문장 20자 안팎으로 짧게 쓴다.
+존댓말과 반말은 사용자가 적은 대로 모든 대사에서 똑같이 지킨다. 적지 않았으면 반말로 쓴다.
 공부를 부담스럽게 만드는 말, 다그치는 말은 쓰지 않는다.
 이미지에 실존 인물이 있으면 외형을 묘사하지 말고 summary에 "실존 인물로 보이는 이미지"라고만 적는다."""
 
@@ -198,11 +202,13 @@ def parse_profile_json(text: str, name: str) -> dict:
     except (json.JSONDecodeError, ValueError) as exc:
         raise GenerationError("분석 결과 형식이 올바르지 않아요. 다시 시도해 주세요.") from exc
 
-    fallback = default_lines(name)
+    # 빠진 대사는 모델이 정한 말투에 맞춰서 채운다.
+    fallback = lines_for(name, detect_speech(profile.speech_style))
     lines = Lines(
         start=profile.lines.start or fallback.start,
         rest=profile.lines.rest or fallback.rest,
         resume=profile.lines.resume or fallback.resume,
         finish=profile.lines.finish or fallback.finish,
+        task_done=profile.lines.task_done or fallback.task_done,
     )
     return profile.model_copy(update={"lines": lines}).model_dump()

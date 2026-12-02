@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from .generators.profile import Lines
+
 
 class AssetOut(BaseModel):
     id: str
@@ -102,6 +104,17 @@ class StatsOut(BaseModel):
 
 class FigureSelect(BaseModel):
     asset_id: str
+
+
+class LineSuggestionRequest(BaseModel):
+    """말투 이름이나 설명. 예: 다정한 존댓말"""
+
+    speech_style: str = Field(default="", max_length=200)
+
+
+class LineSuggestion(BaseModel):
+    speech_style: str
+    lines: Lines
 
 
 class RegenerateRequest(BaseModel):
