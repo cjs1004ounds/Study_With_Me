@@ -1544,6 +1544,11 @@
   min-width: 0;
 }
 
+.talk-prompts .chip {
+  font-weight: 500;
+  color: var(--text);
+}
+
 .talk-send {
   display: inline-flex;
   align-items: center;
