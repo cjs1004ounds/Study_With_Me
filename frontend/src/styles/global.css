@@ -4,9 +4,9 @@
   --surface-strong: #f1e6d6;
   --border: #e3d5c2;
   --text: #3b2f2a;
-  --text-muted: #8a7a6d;
+  --text-muted: #75655a;
   --accent: #6b9e78;
-  --accent-strong: #4f8460;
+  --accent-strong: #437552;
   --accent-soft: #e3efe5;
   --danger: #c8553d;
   --radius: 14px;
@@ -63,35 +63,62 @@ textarea {
 }
 
 .layout-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 16px 32px;
+  padding: 14px 32px;
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(10px);
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-weight: 700;
-  font-size: 18px;
+  font-size: 17px;
+  letter-spacing: -0.01em;
   color: var(--text);
   text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  flex: none;
 }
 
 .layout-nav {
   display: flex;
-  gap: 20px;
+  gap: 4px;
 }
 
 .layout-nav a {
+  padding: 6px 12px;
+  border-radius: 999px;
   color: var(--text-muted);
   text-decoration: none;
   font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.layout-nav a:hover {
+  color: var(--text);
+  background: var(--surface-strong);
 }
 
 .layout-nav a.active {
   color: var(--accent-strong);
+  background: var(--accent-soft);
 }
 
 .layout-main {
@@ -128,7 +155,7 @@ textarea {
 }
 
 .button-primary {
-  background: var(--accent);
+  background: #4a7d58;
   color: #fff;
 }
 
@@ -225,4 +252,29 @@ input[type='checkbox'] {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+@media (max-width: 560px) {
+  .layout-header {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .brand-name {
+    display: none;
+  }
+
+  .layout-nav a {
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+
+  .layout-main {
+    padding: 20px 16px 40px;
+  }
+}
+
+.page-loading {
+  min-height: 100vh;
+  background: var(--bg);
 }
