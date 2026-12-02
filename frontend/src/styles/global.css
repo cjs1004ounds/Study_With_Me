@@ -205,6 +205,17 @@ textarea {
   cursor: default;
 }
 
+/* 화면에는 보이지 않고 화면을 읽어 주는 도구만 읽는 글 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 :focus-visible {
   outline: 2px solid var(--accent-strong);
   outline-offset: 2px;

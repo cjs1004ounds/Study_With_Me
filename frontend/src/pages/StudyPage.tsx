@@ -6,6 +6,7 @@ import {
   LampDesk,
   ListTodo,
   Maximize,
+  MessageSquareText,
   Minimize,
   Music,
   PictureInPicture2,
@@ -22,7 +23,8 @@ import StudyScene from '../components/room/StudyScene'
 import SettingsPanel from '../components/study/SettingsPanel'
 import ShortcutHelp from '../components/study/ShortcutHelp'
 import SoundPanel from '../components/study/SoundPanel'
-import SpeechBubble from '../components/study/SpeechBubble'
+import DialogueBox from '../components/study/DialogueBox'
+import TalkPanel from '../components/study/TalkPanel'
 import TasksPanel from '../components/study/TasksPanel'
 import TimerCard from '../components/study/TimerCard'
 import { usePersistentState } from '../hooks/usePersistentState'
@@ -31,6 +33,7 @@ import { useRoom } from '../hooks/useRoom'
 import { useFullscreen, useIdle, useWakeLock } from '../hooks/useScreenHelpers'
 import { useSoundEngine } from '../hooks/useSoundEngine'
 import { useStudyTimer } from '../hooks/useStudyTimer'
+import { useTalk } from '../hooks/useTalk'
 import { useTasks } from '../hooks/useTasks'
 import { DEMO_CHARACTER, pickLine, speaksPolitely, type StudyCharacter } from '../lib/characters'
 import { josa } from '../lib/korean'
@@ -41,7 +44,7 @@ import { DEFAULT_SETTINGS, type StudySettings } from '../lib/studySettings'
 import { syncSessions } from '../lib/sync'
 import { PHASE_LABEL, formatClock, formatDuration, type PhaseEndEvent } from '../lib/timer'
 
-type Panel = 'tasks' | 'sound' | 'decor' | 'settings' | null
+type Panel = 'tasks' | 'talk' | 'sound' | 'decor' | 'settings' | null
 
 interface Props {
   character?: StudyCharacter
@@ -56,7 +59,6 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   const pip = usePipWindow()
 
   const [panel, setPanel] = useState<Panel>(null)
-  const [message, setMessage] = useState<{ id: number; text: string } | null>(null)
   const [restTipIndex, setRestTipIndex] = useState(() => Math.floor(Math.random() * 100))
   const [sessions, setSessions] = useState(() => listSessions())
   const [finishOpen, setFinishOpen] = useState(false)
@@ -64,9 +66,8 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   const [helpOpen, setHelpOpen] = useState(false)
   const [unlockNews, setUnlockNews] = useState<string[] | null>(null)
 
-  const say = useCallback((text: string) => {
-    setMessage({ id: Date.now(), text })
-  }, [])
+  const talk = useTalk(character.id)
+  const { say } = talk
 
   const notify = useCallback(
     (title: string, body: string) => {
@@ -226,6 +227,8 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
         sound.setMuted(!sound.muted)
       } else if (key === 't') {
         togglePanel('tasks')
+      } else if (key === 'l') {
+        togglePanel('talk')
       } else if (key === 's') {
         void sound.ensureStarted()
         togglePanel('sound')
@@ -290,6 +293,15 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
           </button>
           <button
             type="button"
+            className={`glass-button study-talk ${panel === 'talk' ? 'is-active' : ''}`}
+            onClick={() => togglePanel('talk')}
+            aria-label="대화 기록"
+            title="대화 기록 (L)"
+          >
+            <MessageSquareText size={18} />
+          </button>
+          <button
+            type="button"
             className={`glass-button ${panel === 'sound' ? 'is-active' : ''}`}
             onClick={() => {
               void sound.ensureStarted()
@@ -345,8 +357,6 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
         </div>
       </header>
 
-      <SpeechBubble message={message} />
-
       <div className="study-timer-slot">
         <TimerCard
           phase={state.phase}
@@ -366,6 +376,7 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
       </div>
 
       <div className="study-bottom-left">
+        <DialogueBox name={character.name} message={talk.message} onOpenLog={() => setPanel('talk')} />
         {tasks.current ? (
           <div className="current-task">
             <span className="current-task-label">지금 하는 일</span>
@@ -413,6 +424,10 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
           onMove={tasks.move}
           onFocus={tasks.setCurrentId}
         />
+      </Drawer>
+
+      <Drawer title={`${josa(character.name, '과', '와')} 나눈 말`} open={panel === 'talk'} onClose={() => setPanel(null)}>
+        <TalkPanel name={character.name} entries={talk.entries} open={panel === 'talk'} onClear={talk.clear} />
       </Drawer>
 
       <Drawer title="소리" open={panel === 'sound'} onClose={() => setPanel(null)}>
