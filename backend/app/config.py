@@ -43,10 +43,14 @@ class Settings(BaseSettings):
     queue_backend: Literal["inline", "thread", "celery"] = "thread"
     celery_broker_url: str = "redis://localhost:6379/0"
 
-    # 이미지 분석: heuristic(색 추출) 또는 anthropic(Vision LLM)
-    analyzer: Literal["heuristic", "anthropic"] = "heuristic"
+    # 이미지 분석: heuristic(색 추출과 낱말로 말투 읽기), gemini 또는 anthropic(그림을 직접 읽는 모델)
+    analyzer: Literal["heuristic", "anthropic", "gemini"] = "heuristic"
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-sonnet-5-5"
+    # gemini: 키가 없거나 호출이 실패하면 heuristic으로 대신한다.
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-3.5-flash"
+    gemini_timeout_sec: float = 60.0
 
     # 이미지, 영상 생성: fake(임시 장면), comfyui(GPU 데스크톱), fal(올린 장면 그림을 외부 API로 영상화)
     generator: Literal["fake", "comfyui", "fal"] = "fake"
@@ -84,6 +88,8 @@ class Settings(BaseSettings):
     regenerate_limit: int = 3
     # 돈이 드는 생성기(fal)를 쓸 때, 모든 사용자를 합쳐 한 달에 만들 수 있는 영상 묶음(공부+휴식) 수. 0이면 제한 없음.
     monthly_video_limit: int = 10
+    # 모델로 대사를 다시 쓰는 횟수 (사용자마다 하루). 넘으면 정해 둔 대사로 바꿔 준다.
+    daily_line_rewrite_limit: int = 20
 
     @property
     def paid_generation(self) -> bool:

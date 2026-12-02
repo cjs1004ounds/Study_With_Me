@@ -13,6 +13,7 @@ from .models import UsageEvent, User
 CREATE = "create"
 REGENERATE = "regenerate"
 VIDEO = "video"
+LINES = "lines"
 
 
 def _today_start_utc() -> datetime:
@@ -50,6 +51,21 @@ def regenerations(db: Session, user: User, character_id: str) -> int:
         .select_from(UsageEvent)
         .where(UsageEvent.user_id == user.id, UsageEvent.kind == REGENERATE, UsageEvent.character_id == character_id)
     )
+
+
+def use_line_rewrite(db: Session, user: User, character_id: str) -> bool:
+    """모델로 대사를 다시 써도 되면 기록하고 True. 오늘 횟수를 다 썼으면 False."""
+    limit = get_settings().daily_line_rewrite_limit
+    used = db.scalar(
+        select(func.count())
+        .select_from(UsageEvent)
+        .where(UsageEvent.user_id == user.id, UsageEvent.kind == LINES, UsageEvent.created_at >= _today_start_utc())
+    )
+    if used >= limit:
+        return False
+    db.add(UsageEvent(user_id=user.id, kind=LINES, character_id=character_id))
+    db.commit()
+    return True
 
 
 def next_reset_at() -> datetime:

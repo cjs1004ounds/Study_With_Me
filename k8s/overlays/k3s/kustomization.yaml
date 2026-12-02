@@ -51,6 +51,9 @@ configMapGenerator:
       # 영상 한 묶음(공부+휴식)에 약 0.80달러라서, 모든 사용자를 합친 한 달 횟수를 제한한다.
       - GENERATOR=fal
       - MONTHLY_VIDEO_LIMIT=10
+      # 올린 그림과 설명을 Gemini가 읽어서 프로필과 대사를 쓴다. 키는 app.env의 GEMINI_API_KEY.
+      # 키가 없거나 호출이 실패하면 색과 낱말만 보는 기본 방식으로 대신한다.
+      - ANALYZER=gemini
 
 secretGenerator:
   - name: app-secrets
