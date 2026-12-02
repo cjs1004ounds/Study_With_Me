@@ -48,7 +48,7 @@ export function usePipWindow() {
     try {
       const pip = await window.documentPictureInPicture.requestWindow({ width: 360, height: 240 })
       copyStyles(pip)
-      pip.document.title = 'Study With Me'
+      pip.document.title = 'Lampling'
       pip.document.body.classList.add('pip-body')
       pip.addEventListener('pagehide', () => setPipWindow(null), { once: true })
       setPipWindow(pip)

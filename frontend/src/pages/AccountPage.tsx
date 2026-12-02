@@ -47,7 +47,7 @@ export default function AccountPage() {
         </div>
         {usage && (
           <div>
-            <dt>오늘 만든 캐릭터</dt>
+            <dt>오늘 만든 램플링</dt>
             <dd>
               {usage.created_today}개 / {usage.daily_character_limit}개
               <span className="muted"> (오늘 {remainingCreations(me)}개 더 만들 수 있어요)</span>
@@ -64,7 +64,7 @@ export default function AccountPage() {
 
       <section className="account-danger">
         <h2>탈퇴하기</h2>
-        <p className="muted">계정과 만든 캐릭터, 올린 이미지, 공부 기록이 모두 지워지고 되돌릴 수 없어요.</p>
+        <p className="muted">계정과 만든 램플링, 올린 이미지, 공부 기록이 모두 지워지고 되돌릴 수 없어요.</p>
         {error && <p className="notice is-error">{error}</p>}
         {confirming ? (
           <div className="account-actions">

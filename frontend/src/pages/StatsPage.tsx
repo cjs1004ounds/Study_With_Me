@@ -190,7 +190,7 @@ export default function StatsPage() {
         </section>
 
         <section className="stat-panel">
-          <h2>함께한 캐릭터</h2>
+          <h2>함께한 램플링</h2>
           <ul className="character-bars">
             {byCharacter.map((item) => (
               <li key={item.characterId}>

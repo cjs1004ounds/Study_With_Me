@@ -52,7 +52,7 @@ export default function LoginPage() {
         <header>
           <img className="auth-icon" src="/placeholder/icon.png" alt="" width={64} height={64} />
           <h1>{mode === 'login' ? '로그인' : '가입하기'}</h1>
-          <p className="muted">로그인하면 내 캐릭터를 만들 수 있고, 공부 기록이 다른 기기에서도 이어져요.</p>
+          <p className="muted">로그인하면 내 램플링을 만들 수 있고, 공부 기록이 다른 기기에서도 이어져요.</p>
         </header>
 
         {status === 'offline' && <p className="notice is-error">서버에 연결되지 않아 지금은 로그인할 수 없어요.</p>}
@@ -112,7 +112,7 @@ export default function LoginPage() {
                 required
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="캐릭터가 이 이름으로 불러 줘요"
+                placeholder="램플링이 이 이름으로 불러 줘요"
               />
             </label>
           )}
