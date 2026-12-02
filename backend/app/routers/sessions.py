@@ -81,7 +81,7 @@ def get_stats(
     try:
         zone = ZoneInfo(tz_name)
     except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail="알 수 없는 시간대입니다.") from exc
+        raise HTTPException(status_code=400, detail="알 수 없는 시간대예요.") from exc
 
     sessions = db.scalars(select(StudySession).where(StudySession.owner_id == client_id)).all()
 

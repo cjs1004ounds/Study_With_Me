@@ -51,7 +51,7 @@ class ComfyUIClient:
             )
             response.raise_for_status()
         except httpx.HTTPError as exc:
-            raise GenerationError("생성 서버(ComfyUI)에 연결하지 못했습니다.") from exc
+            raise GenerationError("생성 서버(ComfyUI)에 연결하지 못했어요.") from exc
         return response.json()["name"]
 
     def queue(self, workflow: dict) -> str:
@@ -59,7 +59,7 @@ class ComfyUIClient:
             response = self.http.post("/prompt", json={"prompt": workflow, "client_id": self.client_id})
             response.raise_for_status()
         except httpx.HTTPError as exc:
-            raise GenerationError("생성 작업을 등록하지 못했습니다.") from exc
+            raise GenerationError("생성 작업을 등록하지 못했어요.") from exc
         return response.json()["prompt_id"]
 
     def wait(self, prompt_id: str, poll_sec: float = 2.0) -> dict:
@@ -69,16 +69,16 @@ class ComfyUIClient:
                 response = self.http.get(f"/history/{prompt_id}")
                 response.raise_for_status()
             except httpx.HTTPError as exc:
-                raise GenerationError("생성 서버와 연결이 끊겼습니다.") from exc
+                raise GenerationError("생성 서버와 연결이 끊겼어요.") from exc
             history = response.json().get(prompt_id)
             if history:
                 status = history.get("status", {})
                 if status.get("status_str") == "error":
-                    raise GenerationError("생성 중 오류가 발생했습니다. 다시 시도해 주세요.")
+                    raise GenerationError("생성 중 오류가 생겼어요. 다시 시도해 주세요.")
                 if status.get("completed", True) and history.get("outputs"):
                     return history["outputs"]
             time.sleep(poll_sec)
-        raise GenerationError("생성 시간이 너무 오래 걸려 중단했습니다.")
+        raise GenerationError("생성 시간이 너무 오래 걸려 중단했어요.")
 
     def download(self, file_info: dict) -> bytes:
         params = {
@@ -123,7 +123,7 @@ class ComfyUIGenerator:
 
     def _load(self, path: Path) -> dict:
         if not path.is_file():
-            raise GenerationError(f"워크플로 파일이 없습니다: {path.name}")
+            raise GenerationError(f"워크플로 파일이 없어요: {path.name}")
         return json.loads(path.read_text(encoding="utf-8"))
 
     def make_figures(self, profile: dict, sources: list[bytes], theme: str, count: int) -> list[bytes]:
@@ -140,7 +140,7 @@ class ComfyUIGenerator:
             outputs = self.client.wait(self.client.queue(workflow))
             images = collect_outputs(outputs, ("images",))
             if not images:
-                raise GenerationError("피규어 이미지가 만들어지지 않았습니다.")
+                raise GenerationError("피규어 이미지가 만들어지지 않았어요.")
             figures.append(self.client.download(images[0]))
         return figures
 
@@ -165,7 +165,7 @@ class ComfyUIGenerator:
                 outputs = self.client.wait(self.client.queue(workflow))
                 videos = collect_outputs(outputs, ("gifs", "videos", "images"))
                 if not videos:
-                    raise GenerationError("루프 영상이 만들어지지 않았습니다.")
+                    raise GenerationError("루프 영상이 만들어지지 않았어요.")
 
                 raw = tmp_dir / f"{mode}-raw.mp4"
                 raw.write_bytes(self.client.download(videos[0]))

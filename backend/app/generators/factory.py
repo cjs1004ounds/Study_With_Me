@@ -7,7 +7,7 @@ def get_analyzer() -> Analyzer:
     settings = get_settings()
     if settings.analyzer == "anthropic":
         if not settings.anthropic_api_key:
-            raise GenerationError("이미지 분석 API 키가 설정되지 않았습니다.")
+            raise GenerationError("이미지 분석 API 키가 설정되지 않았어요.")
         return AnthropicAnalyzer(settings.anthropic_api_key, settings.anthropic_model)
     return HeuristicAnalyzer()
 

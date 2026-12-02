@@ -1,6 +1,7 @@
 """캐릭터 이미지 분석기"""
 
 import base64
+import colorsys
 import json
 import re
 from collections import Counter
@@ -54,6 +55,42 @@ def dominant_colors(image_bytes: bytes, count: int = 3) -> list[str]:
     return [_hex(color) for color in picked]
 
 
+def color_name(hex_color: str) -> str:
+    """#RRGGBB 색을 '초록빛', '갈색' 같은 한국어 색 이름으로 바꾼다."""
+    r, g, b = (int(hex_color[i : i + 2], 16) / 255 for i in (1, 3, 5))
+    hue, lightness, saturation = colorsys.rgb_to_hls(r, g, b)
+    if saturation < 0.15:
+        if lightness >= 0.8:
+            return "흰색"
+        return "검은색" if lightness <= 0.2 else "회색"
+    degree = hue * 360
+    if 15 <= degree < 45 and lightness < 0.45:
+        return "갈색"
+    steps = (
+        (15, "붉은빛"),
+        (45, "주황빛"),
+        (70, "노란빛"),
+        (100, "연둣빛"),
+        (160, "초록빛"),
+        (200, "하늘빛"),
+        (250, "파란빛"),
+        (290, "보랏빛"),
+        (340, "분홍빛"),
+    )
+    for limit, name in steps:
+        if degree < limit:
+            return name
+    return "붉은빛"
+
+
+def _summary(name: str, personality: str, main_color: str) -> str:
+    color = color_name(main_color)
+    first = f"{color}이 도는 {name}" if color.endswith("빛") else f"{color}이 잘 어울리는 {name}"
+    if personality:
+        return f"{first}. {personality.rstrip('.')}."
+    return f"{first}. 책상 앞에서 같이 공부해 줄 친구예요."
+
+
 def _keywords(personality: str) -> list[str]:
     words = [word.strip() for word in KEYWORD_SPLIT.split(personality) if word.strip()]
     return words[:6]
@@ -66,7 +103,7 @@ class HeuristicAnalyzer:
         colors = dominant_colors(images[0])
         keywords = _keywords(personality)
         profile = CharacterProfile(
-            summary=f"{name}. {personality}".strip(". ") if personality else name,
+            summary=_summary(name, personality, colors[0]),
             appearance=[f"주요 색상 {colors[0]}", f"보조 색상 {colors[1]}"],
             palette=Palette(primary=colors[0], secondary=colors[1], accent=colors[2]),
             personality_keywords=keywords,
@@ -144,7 +181,7 @@ class AnthropicAnalyzer:
             )
             response.raise_for_status()
         except httpx.HTTPError as exc:
-            raise GenerationError("이미지 분석 서버에 연결하지 못했습니다.") from exc
+            raise GenerationError("이미지 분석 서버에 연결하지 못했어요.") from exc
 
         text = "".join(block.get("text", "") for block in response.json().get("content", []))
         return parse_profile_json(text, name)
@@ -154,12 +191,12 @@ def parse_profile_json(text: str, name: str) -> dict:
     """모델 응답에서 JSON을 꺼내 검증한다. 빠진 대사는 기본 대사로 채운다."""
     match = re.search(r"\{.*\}", text, re.DOTALL)
     if not match:
-        raise GenerationError("분석 결과를 읽지 못했습니다. 다시 시도해 주세요.")
+        raise GenerationError("분석 결과를 읽지 못했어요. 다시 시도해 주세요.")
     try:
         data = json.loads(match.group(0))
         profile = CharacterProfile.model_validate(data)
     except (json.JSONDecodeError, ValueError) as exc:
-        raise GenerationError("분석 결과 형식이 올바르지 않습니다. 다시 시도해 주세요.") from exc
+        raise GenerationError("분석 결과 형식이 올바르지 않아요. 다시 시도해 주세요.") from exc
 
     fallback = default_lines(name)
     lines = Lines(

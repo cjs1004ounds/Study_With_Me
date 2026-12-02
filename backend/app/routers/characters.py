@@ -21,7 +21,7 @@ THEMES = {"my-room", "classroom", "cafe", "library"}
 def get_owned_character(db: DbSession, character_id: str, client_id: str) -> Character:
     character = db.get(Character, character_id)
     if character is None or character.owner_id != client_id:
-        raise HTTPException(status_code=404, detail="캐릭터를 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="캐릭터를 찾을 수 없어요.")
     return character
 
 
@@ -47,12 +47,12 @@ async def create_character(
     settings = get_settings()
 
     if not rights_confirmed:
-        raise HTTPException(status_code=400, detail="직접 만들었거나 사용 권리가 있는 이미지만 올릴 수 있습니다.")
+        raise HTTPException(status_code=400, detail="직접 만들었거나 사용 권리가 있는 이미지만 올릴 수 있어요.")
     if not 1 <= len(images) <= settings.max_upload_images:
-        detail = f"이미지는 1장부터 {settings.max_upload_images}장까지 올릴 수 있습니다."
+        detail = f"이미지는 1장부터 {settings.max_upload_images}장까지 올릴 수 있어요."
         raise HTTPException(status_code=400, detail=detail)
     if theme not in THEMES:
-        raise HTTPException(status_code=400, detail="지원하지 않는 방 테마입니다.")
+        raise HTTPException(status_code=400, detail="지원하지 않는 방 테마예요.")
 
     normalized = []
     for upload in images:
@@ -106,7 +106,7 @@ def update_character(
     character = get_owned_character(db, character_id, client_id)
     changes = payload.model_dump(exclude_unset=True)
     if "theme" in changes and changes["theme"] not in THEMES:
-        raise HTTPException(status_code=400, detail="지원하지 않는 방 테마입니다.")
+        raise HTTPException(status_code=400, detail="지원하지 않는 방 테마예요.")
     for field, value in changes.items():
         setattr(character, field, value.strip() if isinstance(value, str) else value)
     db.commit()

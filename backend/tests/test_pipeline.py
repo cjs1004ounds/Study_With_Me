@@ -70,12 +70,12 @@ def test_failed_job_can_be_retried(client, headers, character_id, monkeypatch):
 
     class BrokenAnalyzer:
         def analyze(self, *_):
-            raise GenerationError("분석 서버가 응답하지 않습니다.")
+            raise GenerationError("분석 서버가 응답하지 않아요.")
 
     monkeypatch.setattr(runner, "get_analyzer", lambda: BrokenAnalyzer())
     body = client.post(f"/api/characters/{character_id}/generate", headers=headers).json()
     assert body["status"] == "failed"
-    assert body["error"] == "분석 서버가 응답하지 않습니다."
+    assert body["error"] == "분석 서버가 응답하지 않아요."
 
     monkeypatch.undo()
     body = client.post(f"/api/characters/{character_id}/retry", headers=headers).json()

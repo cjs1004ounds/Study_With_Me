@@ -46,7 +46,7 @@ class FakeGenerator:
 
     def make_loops(self, figure_png: bytes, profile: dict, theme: str) -> LoopSet:
         if not ffmpeg_available():
-            raise GenerationError("서버에 ffmpeg가 설치되어 있지 않습니다.")
+            raise GenerationError("서버에 ffmpeg가 설치되어 있지 않아요.")
         time.sleep(self.delay_sec)
 
         variant = int(profile.get("_figure_variant", 0))
