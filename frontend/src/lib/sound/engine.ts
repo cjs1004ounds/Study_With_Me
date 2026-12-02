@@ -10,6 +10,7 @@ import {
   createCrackle,
   createPinkNoise,
   createScheduler,
+  createWobble,
   type Channel,
 } from './nodes'
 
@@ -42,27 +43,40 @@ export const SOUND_PRESETS: { id: string; label: string; levels: SoundLevels }[]
 
 function createRain(ctx: AudioContext): Channel {
   const output = ctx.createGain()
-  output.gain.value = 2.4
+  output.gain.value = 1.9
 
+  // 쏴아 하고 이어지는 빗소리. 높은 소리를 많이 덜어 내서 귀가 피곤하지 않게 한다.
   const body = createPinkNoise(ctx)
   const highpass = ctx.createBiquadFilter()
   highpass.type = 'highpass'
-  highpass.frequency.value = 500
+  highpass.frequency.value = 220
   const lowpass = ctx.createBiquadFilter()
   lowpass.type = 'lowpass'
-  lowpass.frequency.value = 7000
+  lowpass.frequency.value = 3000
+  lowpass.Q.value = 0.4
   const bodyGain = ctx.createGain()
-  bodyGain.gain.value = 0.55
+  bodyGain.gain.value = 0.6
   body.connect(highpass).connect(lowpass).connect(bodyGain).connect(output)
+  // 빗줄기가 굵어졌다 가늘어졌다 하는 흐름
+  const swell = createWobble(ctx, bodyGain.gain, 0.5, 0.25)
 
-  // 창문에 떨어지는 빗방울
+  // 지붕과 먼 곳에서 들리는 낮고 둥근 소리
+  const far = createBrownNoise(ctx)
+  const farLowpass = ctx.createBiquadFilter()
+  farLowpass.type = 'lowpass'
+  farLowpass.frequency.value = 450
+  const farGain = ctx.createGain()
+  farGain.gain.value = 0.3
+  far.connect(farLowpass).connect(farGain).connect(output)
+
+  // 창문에 떨어지는 빗방울. 톡톡 하는 낮은 소리로 가끔만 들리게 한다.
   const drops = createCrackle(ctx, {
-    minGapMs: 25,
-    maxGapMs: 140,
-    frequency: () => 2500 + Math.random() * 3500,
-    q: 6,
-    decay: () => 0.015 + Math.random() * 0.02,
-    level: () => 0.08 + Math.random() * 0.18,
+    minGapMs: 60,
+    maxGapMs: 260,
+    frequency: () => 900 + Math.random() * 1500,
+    q: 3,
+    decay: () => 0.02 + Math.random() * 0.03,
+    level: () => 0.04 + Math.random() * 0.1,
   })
   drops.output.connect(output)
 
@@ -70,6 +84,8 @@ function createRain(ctx: AudioContext): Channel {
     output,
     stop() {
       body.stop()
+      swell.stop()
+      far.stop()
       drops.stop()
     },
   }
@@ -77,61 +93,101 @@ function createRain(ctx: AudioContext): Channel {
 
 function createFire(ctx: AudioContext): Channel {
   const output = ctx.createGain()
+  output.gain.value = 1.9
 
+  // 불이 타는 낮은 소리. 크면 바람 소리처럼 들려서 바탕에만 깔아 둔다.
   const rumble = createBrownNoise(ctx)
   const lowpass = ctx.createBiquadFilter()
   lowpass.type = 'lowpass'
-  lowpass.frequency.value = 420
+  lowpass.frequency.value = 300
   const rumbleGain = ctx.createGain()
-  rumbleGain.gain.value = 0.9
+  rumbleGain.gain.value = 0.09
   rumble.connect(lowpass).connect(rumbleGain).connect(output)
+  const flicker = createWobble(ctx, rumbleGain.gain, 0.2, 1.5)
 
+  // 타닥타닥 잘게 튀는 소리. 몇 개씩 몰려서 난다.
   const crackle = createCrackle(ctx, {
-    minGapMs: 60,
-    maxGapMs: 700,
-    frequency: () => 1200 + Math.random() * 4000,
-    q: 1.5,
-    decay: () => 0.008 + Math.random() * 0.03,
-    level: () => 0.15 + Math.random() * 0.45,
+    minGapMs: 70,
+    maxGapMs: 520,
+    cluster: 0.45,
+    frequency: () => 1400 + Math.random() * 3600,
+    q: 1.1,
+    decay: () => 0.004 + Math.random() * 0.018,
+    level: () => 0.25 + Math.random() * 0.75,
   })
   crackle.output.connect(output)
+
+  // 가끔 장작이 탁 하고 갈라지는 굵은 소리
+  const pops = createCrackle(ctx, {
+    minGapMs: 700,
+    maxGapMs: 3200,
+    frequency: () => 450 + Math.random() * 900,
+    q: 2.2,
+    decay: () => 0.04 + Math.random() * 0.07,
+    level: () => 0.7 + Math.random() * 0.6,
+  })
+  pops.output.connect(output)
 
   return {
     output,
     stop() {
       rumble.stop()
+      flicker.stop()
       crackle.stop()
+      pops.stop()
     },
   }
 }
 
 function createPencil(ctx: AudioContext): Channel {
   const output = ctx.createGain()
-  output.gain.value = 3
+  output.gain.value = 1.7
+
+  // 연필심이 종이를 긁는 소리. 너무 높은 소리는 잘라 내서 지직거리는 느낌을 없앤다.
   const source = createPinkNoise(ctx)
   const band = ctx.createBiquadFilter()
   band.type = 'bandpass'
-  band.frequency.value = 4200
-  band.Q.value = 0.9
+  band.frequency.value = 2000
+  band.Q.value = 0.8
+  const soften = ctx.createBiquadFilter()
+  soften.type = 'lowpass'
+  soften.frequency.value = 4200
+  // 종이 결에 걸려서 소리가 잘게 떨리는 느낌
+  const grain = ctx.createGain()
+  grain.gain.value = 0.55
+  const roughness = createWobble(ctx, grain.gain, 9, 55)
   const envelope = ctx.createGain()
   envelope.gain.value = 0
-  source.connect(band).connect(envelope).connect(output)
+  source.connect(band).connect(soften).connect(grain).connect(envelope).connect(output)
 
-  // 사각사각 짧게 긋고, 잠깐 쉬었다가 다시 쓰는 흐름
+  // 책상이 같이 울리는 낮은 소리
+  const body = ctx.createBiquadFilter()
+  body.type = 'bandpass'
+  body.frequency.value = 520
+  body.Q.value = 1.6
+  const bodyGain = ctx.createGain()
+  bodyGain.gain.value = 0.5
+  source.connect(body).connect(bodyGain).connect(envelope)
+
+  // 글자 하나는 짧은 획 몇 개, 단어 사이는 잠깐 쉬고, 가끔은 생각하느라 길게 멈춘다.
   const scheduler = createScheduler(ctx, (time) => {
-    const strokes = 2 + Math.floor(Math.random() * 5)
+    const strokes = 3 + Math.floor(Math.random() * 6)
     let t = time
     for (let i = 0; i < strokes; i += 1) {
-      const length = 0.08 + Math.random() * 0.22
-      const peak = 0.25 + Math.random() * 0.35
+      const length = 0.05 + Math.random() * 0.13
+      const peak = 0.3 + Math.random() * 0.4
+      // 획을 긋는 속도가 빨라졌다 느려지면서 소리 높이가 같이 움직인다.
+      const from = 1500 + Math.random() * 900
+      const to = from + (Math.random() < 0.5 ? 1 : -1) * (300 + Math.random() * 600)
+      band.frequency.setValueAtTime(from, t)
+      band.frequency.linearRampToValueAtTime(Math.max(900, to), t + length)
       envelope.gain.setValueAtTime(0, t)
-      envelope.gain.linearRampToValueAtTime(peak, t + 0.02)
-      envelope.gain.setValueAtTime(peak * 0.8, t + length - 0.03)
+      envelope.gain.linearRampToValueAtTime(peak, t + 0.012)
+      envelope.gain.linearRampToValueAtTime(peak * 0.55, t + length * 0.7)
       envelope.gain.linearRampToValueAtTime(0, t + length)
-      band.frequency.setValueAtTime(3600 + Math.random() * 1600, t)
-      t += length + 0.03 + Math.random() * 0.12
+      t += length + 0.025 + Math.random() * 0.07
     }
-    const pause = 0.4 + Math.random() * 1.8
+    const pause = Math.random() < 0.18 ? 1.6 + Math.random() * 2.8 : 0.22 + Math.random() * 0.5
     return t - time + pause
   })
 
@@ -139,6 +195,7 @@ function createPencil(ctx: AudioContext): Channel {
     output,
     stop() {
       scheduler.stop()
+      roughness.stop()
       source.stop()
     },
   }

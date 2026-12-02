@@ -84,35 +84,68 @@
   }
 }
 
-.sky-rain line {
+/* 빗줄기는 겹마다 그림 한 장으로 만들어 두고 위치만 옮긴다. (다시 그리지 않아서 가볍다) */
+.rain-glass {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.rain-sheet {
+  position: absolute;
+  left: 0;
+  top: -100%;
+  height: 200%;
+  overflow: visible;
+  will-change: transform;
   animation: rain-fall linear infinite;
 }
 
 @keyframes rain-fall {
-  from {
-    transform: translate(0, 0);
-  }
   to {
-    transform: translate(-16px, 380px);
+    transform: translate3d(var(--rain-x), 50%, 0);
   }
 }
 
-.sky-drop {
-  animation: drop-slide ease-in infinite;
+.rain-splash {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: rain-splash ease-out infinite;
 }
 
-@keyframes drop-slide {
+@keyframes rain-splash {
+  0% {
+    transform: scale(0.15);
+    opacity: 0.55;
+  }
+  60%,
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+.rain-runner {
+  animation: rain-run ease-in infinite;
+}
+
+@keyframes rain-run {
   0%,
-  60% {
+  45% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  50% {
     transform: translateY(0);
     opacity: 1;
   }
-  95% {
-    transform: translateY(30px);
-    opacity: 0.8;
+  92% {
+    transform: translateY(var(--run));
+    opacity: 0.85;
   }
   100% {
-    transform: translateY(32px);
+    transform: translateY(var(--run));
     opacity: 0;
   }
 }

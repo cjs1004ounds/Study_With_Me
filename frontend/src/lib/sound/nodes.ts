@@ -84,6 +84,8 @@ export function createScheduler(ctx: AudioContext, callback: (time: number) => n
 interface CrackleOptions {
   minGapMs: number
   maxGapMs: number
+  /** 0과 1 사이. 높을수록 소리가 몇 개씩 몰려서 난다. (장작이 연달아 튀는 느낌) */
+  cluster?: number
   frequency: () => number
   q: number
   decay: () => number
@@ -115,6 +117,9 @@ export function createCrackle(ctx: AudioContext, options: CrackleOptions): Chann
       },
       (time - ctx.currentTime + decay) * 1000 + 200,
     )
+    if (options.cluster && Math.random() < options.cluster) {
+      return (8 + Math.random() * 45) / 1000
+    }
     const gap = options.minGapMs + Math.random() * (options.maxGapMs - options.minGapMs)
     return gap / 1000
   })
@@ -127,3 +132,19 @@ export function createCrackle(ctx: AudioContext, options: CrackleOptions): Chann
     },
   }
 }
+
+/**
+ * 소리 크기를 느리고 불규칙하게 흔든다. 일정하게 이어지는 잡음이 기계음처럼 들리지 않게 해 준다.
+ * depth가 클수록 많이 흔들리고, speed(Hz)가 클수록 빨리 흔들린다.
+ */
+export function createWobble(ctx: AudioContext, target: AudioParam, depth: number, speed: number): Stoppable {
+  const source = createBrownNoise(ctx)
+  const smooth = ctx.createBiquadFilter()
+  smooth.type = 'lowpass'
+  smooth.frequency.value = speed
+  const amount = ctx.createGain()
+  amount.gain.value = depth
+  source.connect(smooth).connect(amount).connect(target)
+  return { stop: () => source.stop() }
+}
+

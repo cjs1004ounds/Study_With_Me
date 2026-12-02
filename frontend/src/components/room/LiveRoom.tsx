@@ -113,10 +113,144 @@ function seeded(count: number, seed: number) {
   })
 }
 
-const RAIN = seeded(90, 11)
+const RAIN = seeded(401, 11)
 const SNOW = seeded(80, 29)
 
 /* ---------- 창밖 ---------- */
+
+const RAIN_SHEETS = [
+  // 멀리서 가늘게 내리는 비, 중간, 창 바로 앞의 굵은 비
+  { count: 110, length: 13, width: 0.8, opacity: 0.22, duration: 1.15, offset: 0 },
+  { count: 64, length: 26, width: 1.1, opacity: 0.34, duration: 0.82, offset: 31 },
+  { count: 26, length: 44, width: 1.7, opacity: 0.46, duration: 0.6, offset: 57 },
+] as const
+const RAIN_SLANT = 0.22
+
+/**
+ * 빗줄기. 겹마다 한 번만 그려 두고 통째로 움직여서, 줄이 많아도 화면이 끊기지 않는다.
+ * 같은 줄을 한 칸 위에 하나 더 그려 두었기 때문에 창 높이만큼 내려오면 처음 모습과 겹쳐서 매끄럽게 이어진다.
+ */
+const RainSheets = memo(function RainSheets({ compact }: { compact?: boolean }) {
+  const { x, y, w, h } = GLASS
+  const shift = h * RAIN_SLANT
+  const sheetWidth = w + shift
+
+  return (
+    <div
+      className="rain-glass"
+      style={{ left: `${(x / W) * 100}%`, top: `${(y / H) * 100}%`, width: `${(w / W) * 100}%`, height: `${(h / H) * 100}%` }}
+      aria-hidden="true"
+    >
+      {RAIN_SHEETS.map((sheet, layer) => {
+        const count = compact ? Math.ceil(sheet.count / 3) : sheet.count
+        return (
+          <svg
+            key={layer}
+            className="rain-sheet"
+            viewBox={`0 0 ${sheetWidth} ${h * 2}`}
+            preserveAspectRatio="none"
+            stroke="#e8f0f8"
+            strokeWidth={sheet.width}
+            strokeOpacity={sheet.opacity}
+            strokeLinecap="round"
+            style={{
+              width: `${(sheetWidth / w) * 100}%`,
+              animationDuration: `${sheet.duration}s`,
+              ['--rain-x' as string]: `${(-shift / sheetWidth) * 100}%`,
+            }}
+          >
+            {Array.from({ length: count }, (_, index) => {
+              const px = RAIN[(index * 3 + sheet.offset) % RAIN.length] * sheetWidth
+              const py = RAIN[(index * 7 + sheet.offset + 5) % RAIN.length] * h
+              const length = sheet.length * (0.75 + RAIN[(index + sheet.offset) % RAIN.length] * 0.5)
+              return [0, 1].map((copy) => (
+                <line
+                  key={`${index}-${copy}`}
+                  x1={px + copy * shift}
+                  y1={py + (1 - copy) * h}
+                  x2={px + copy * shift - length * RAIN_SLANT}
+                  y2={py + (1 - copy) * h + length}
+                />
+              ))
+            })}
+          </svg>
+        )
+      })}
+    </div>
+  )
+})
+
+const Rain = memo(function Rain({ uid, compact }: { uid: string; compact?: boolean }) {
+  const { x, y, w, h } = GLASS
+  const g = (name: string) => `${uid}-${name}`
+
+  return (
+    <g className="sky-rain">
+      <defs>
+        <linearGradient id={g('mist')} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#dfe7f0" stopOpacity="0.04" />
+          <stop offset="0.65" stopColor="#dfe7f0" stopOpacity="0.1" />
+          <stop offset="1" stopColor="#dfe7f0" stopOpacity="0.3" />
+        </linearGradient>
+        <linearGradient id={g('trail')} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#f2f6fa" stopOpacity="0" />
+          <stop offset="1" stopColor="#f2f6fa" stopOpacity="0.42" />
+        </linearGradient>
+      </defs>
+
+      {/* 비 때문에 뿌옇게 보이는 먼 풍경 */}
+      <rect x={x} y={y} width={w} height={h} fill={`url(#${g('mist')})`} />
+
+      {/* 창턱에 튀는 빗물 */}
+      {!compact &&
+        RAIN.slice(40, 52).map((value, index) => (
+          <ellipse
+            key={index}
+            className="rain-splash"
+            cx={x + 14 + value * (w - 28)}
+            cy={y + h - 3}
+            rx="7"
+            ry="2.2"
+            fill="none"
+            stroke="#eef3f8"
+            strokeWidth="1"
+            style={{ animationDuration: `${0.9 + (index % 4) * 0.25}s`, animationDelay: `${-RAIN[(index + 9) % RAIN.length] * 1.6}s` }}
+          />
+        ))}
+
+      {/* 유리에 맺혀서 가만히 있는 작은 물방울 */}
+      {RAIN.slice(0, compact ? 10 : 34).map((value, index) => {
+        const cx = x + 8 + value * (w - 16)
+        const cy = y + 10 + RAIN[(index * 5 + 13) % RAIN.length] * (h - 24)
+        const r = 1.1 + RAIN[(index * 11 + 3) % RAIN.length] * 1.9
+        return (
+          <g key={index} opacity={0.34 + (index % 3) * 0.1}>
+            <ellipse cx={cx} cy={cy} rx={r} ry={r * 1.25} fill="#f2f6fa" />
+            <circle cx={cx - r * 0.3} cy={cy - r * 0.45} r={r * 0.32} fill="#fff" />
+          </g>
+        )
+      })}
+
+      {/* 맺혀 있다가 꼬리를 남기며 흘러내리는 물방울 */}
+      {RAIN.slice(60, compact ? 64 : 72).map((value, index) => {
+        const cx = x + 14 + value * (w - 28)
+        const cy = y + 16 + ((index * 67) % (h - 150))
+        const run = 70 + (index % 4) * 26
+        return (
+          <g
+            key={index}
+            className="rain-runner"
+            style={{ animationDuration: `${6.5 + index * 0.9}s`, animationDelay: `${-index * 1.7}s`, ['--run' as string]: `${run}px` }}
+          >
+            <rect x={cx - 1} y={cy - run * 0.55} width="2" height={run * 0.55} rx="1" fill={`url(#${g('trail')})`} />
+            <ellipse cx={cx} cy={cy} rx="2.8" ry="3.8" fill="#f2f6fa" opacity="0.62" />
+            <circle cx={cx - 0.9} cy={cy - 1.5} r="0.9" fill="#fff" />
+          </g>
+        )
+      })}
+    </g>
+  )
+})
 
 const Sky = memo(function Sky({ uid, time, weather, compact }: { uid: string; time: TimeOfDay; weather: Weather; compact?: boolean }) {
   const grey = weather !== 'clear'
@@ -210,31 +344,7 @@ const Sky = memo(function Sky({ uid, time, weather, compact }: { uid: string; ti
         </g>
       )}
 
-      {weather === 'rain' && (
-        <g className="sky-rain">
-          {RAIN.slice(0, compact ? 30 : 60).map((value, index) => (
-            <line
-              key={index}
-              x1={x + value * w}
-              y1={y - 40}
-              x2={x + value * w - 7}
-              y2={y - 12}
-              stroke="#e8f0f8"
-              strokeOpacity={0.35 + (index % 4) * 0.12}
-              strokeWidth={index % 3 === 0 ? 1.6 : 1.1}
-              strokeLinecap="round"
-              style={{ animationDuration: `${0.55 + RAIN[(index + 7) % RAIN.length] * 0.45}s`, animationDelay: `${-RAIN[(index + 3) % RAIN.length] * 2}s` }}
-            />
-          ))}
-          {/* 유리에 맺힌 물방울 */}
-          {RAIN.slice(60, 78).map((value, index) => (
-            <g key={index} className="sky-drop" style={{ animationDuration: `${8 + index * 1.3}s`, animationDelay: `${-index * 2.1}s` }}>
-              <ellipse cx={x + 12 + value * (w - 24)} cy={y + 20 + ((index * 53) % (h - 60))} rx="2.6" ry="3.4" fill="#f2f6fa" opacity="0.5" />
-              <circle cx={x + 11 + value * (w - 24)} cy={y + 18.6 + ((index * 53) % (h - 60))} r="0.9" fill="#fff" />
-            </g>
-          ))}
-        </g>
-      )}
+      {weather === 'rain' && <Rain uid={uid} compact={compact} />}
 
       {weather === 'snow' && (
         <g className="sky-snow">
@@ -773,6 +883,7 @@ export default function LiveRoom(props: LiveRoomProps) {
     >
       <div className={`room time-${time} weather-${weather}`}>
         <Sky uid={uid} time={time} weather={weather} compact={compact || still} />
+        {weather === 'rain' && !still && <RainSheets compact={compact} />}
         <Wall uid={uid} wallpaper={wallpaper} decor={decorSet} date={date} />
         {decorSet.has('clock') && <ClockHands now={now} />}
         {decorSet.has('lights') && <StringLights on={dark || weather !== 'clear'} />}
