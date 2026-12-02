@@ -42,6 +42,8 @@ def test_full_generation_flow(client, headers, character_id):
     assert {asset["content_type"] for asset in assets_of(body, "study_loop")} == {"video/webm", "video/mp4"}
     assert {asset["content_type"] for asset in assets_of(body, "break_loop")} == {"video/webm", "video/mp4"}
     assert body["icon_url"] and body["poster_url"].endswith("poster.jpg")
+    # 생성 결과는 공개 구역에 저장된다.
+    assert all("/files/public/" in asset["url"] for asset in body["assets"] if asset["type"] != "source")
     cutouts = assets_of(body, "cutout")
     assert len(cutouts) == 1 and cutouts[0]["content_type"] == "image/png"
     assert cutouts[0]["meta"]["style"] == "blob"

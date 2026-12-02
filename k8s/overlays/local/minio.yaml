@@ -70,7 +70,7 @@ spec:
       port: 9000
       targetPort: s3
 ---
-# 버킷을 만들고 파일을 누구나 받을 수 있게 연다.
+# 버킷을 만들고 public/ 아래 파일만 누구나 받을 수 있게 연다. (원본 업로드는 private/)
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -93,7 +93,8 @@ spec:
             - |
               until mc alias set local http://minio:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"; do sleep 2; done
               mc mb --ignore-existing local/study-with-me
-              mc anonymous set download local/study-with-me
+              mc anonymous set none local/study-with-me
+              mc anonymous set download local/study-with-me/public
 ---
 # 브라우저가 http://minio.localhost/<버킷>/... 로 영상을 받을 수 있게 한다.
 apiVersion: networking.k8s.io/v1

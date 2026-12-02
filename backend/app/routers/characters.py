@@ -12,6 +12,7 @@ from ..models import Asset, AssetType, Character
 from ..pipeline import service
 from ..schemas import CharacterOut, CharacterSummary, CharacterUpdate, FigureSelect, RegenerateRequest
 from ..serializers import character_out, character_summary
+from ..storage import private_key
 from ..usage import use_creation, use_regeneration
 
 router = APIRouter(prefix="/api/characters", tags=["characters"])
@@ -80,7 +81,8 @@ async def create_character(
     db.flush()
 
     for index, image in enumerate(normalized):
-        key = f"characters/{character.id}/source-{index}.png"
+        # 사용자가 올린 원본은 비공개 구역에 둔다.
+        key = private_key(f"characters/{character.id}/source-{index}.png")
         storage.save(key, image.data, image.content_type)
         character.assets.append(
             Asset(
