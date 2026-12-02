@@ -2,7 +2,9 @@ import { memo, useEffect, useId, useState, type CSSProperties, type ReactNode } 
 
 import { DESKS, WALLPAPERS, type DecorId, type DeskId, type TimeOfDay, type WallpaperId, type Weather } from '../../lib/room'
 import { TANGERINE, type BuddyMode, type RoomLook } from '../../lib/buddy'
+import { NOTEBOOK_SHIFT } from '../../lib/stage'
 import { BlobBody, BlobHands, CutoutBody } from './Buddy'
+import StageSeat from './StageSeat'
 
 /**
  * 브라우저에서 직접 그리는 공부방.
@@ -547,7 +549,18 @@ function notebookEdge(yPos: number, side: 'left' | 'right') {
 
 const NOTE_LINES = [688, 702, 716, 730, 744, 758]
 
-const Desk = memo(function Desk({ uid, desk, decor }: { uid: string; desk: DeskId; decor: Set<DecorId> }) {
+const Desk = memo(function Desk({
+  uid,
+  desk,
+  decor,
+  noteShift,
+}: {
+  uid: string
+  desk: DeskId
+  decor: Set<DecorId>
+  /** 공책을 캐릭터 쪽으로 당기는 거리 */
+  noteShift: number
+}) {
   const wood = DESKS.find((item) => item.id === desk) ?? DESKS[0]
   const g = (name: string) => `${uid}-${name}`
   const n = NOTEBOOK
@@ -611,7 +624,7 @@ const Desk = memo(function Desk({ uid, desk, decor }: { uid: string; desk: DeskI
       </g>
 
       {/* 공책 */}
-      <g>
+      <g transform={`translate(0 ${-noteShift})`}>
         <path d={`M${n.leftTop - 4} ${n.top + 6} L${n.rightTop + 4} ${n.top + 6} L${n.rightBottom + 6} ${n.bottom + 8} L${n.leftBottom - 6} ${n.bottom + 8} Z`} fill="#000" opacity="0.14" />
         <path d={`M${n.leftTop} ${n.top} L${n.rightTop} ${n.top} L${n.rightBottom} ${n.bottom} L${n.leftBottom} ${n.bottom} Z`} fill={`url(#${g('note-paper')})`} />
         <path d={`M${n.spine} ${n.top} L${n.spine} ${n.bottom}`} stroke="#d9cdbb" strokeWidth="3" />
@@ -799,14 +812,14 @@ function handwritingPath(x1: number, x2: number, baseY: number, seed: number): s
 }
 
 /** 집중한 만큼 공책에 글씨가 채워진다. */
-function Writing({ progress }: { progress: number }) {
+function Writing({ progress, noteShift }: { progress: number; noteShift: number }) {
   const lines = [
     ...NOTE_LINES.map((lineY) => ({ y: lineY, x1: notebookEdge(lineY, 'left') + 34, x2: NOTEBOOK.spine - 16 })),
     ...NOTE_LINES.map((lineY) => ({ y: lineY, x1: NOTEBOOK.spine + 16, x2: notebookEdge(lineY, 'right') - 16 })),
   ]
   const total = lines.length
   return (
-    <Layer x={580} y={670} w={440} h={110} className="room-writing">
+    <Layer x={580} y={670 - noteShift} w={440} h={110} className="room-writing">
       {lines.map((line, index) => {
         const filled = Math.min(1, Math.max(0, progress * total - index))
         if (filled <= 0) return null
@@ -873,6 +886,8 @@ export default function LiveRoom(props: LiveRoomProps) {
   const lampStrength = !lampOn ? 0 : dark ? 1 : time === 'sunset' ? 0.65 : weather !== 'clear' ? 0.5 : 0.3
   const sunny = weather === 'clear' && (time === 'morning' || time === 'day' || time === 'sunset')
   const palette = look.kind === 'blob' ? look.palette : TANGERINE
+  // 영상 캐릭터는 손이 책상 끝에 놓여서 공책을 그쪽으로 당겨 둔다.
+  const noteShift = look.kind === 'stage' ? NOTEBOOK_SHIFT : 0
 
   return (
     <div
@@ -890,18 +905,22 @@ export default function LiveRoom(props: LiveRoomProps) {
 
         {sunny && <div className={`room-sunbeam is-${time}`} />}
 
-        <Layer x={540} y={220} w={540} h={500} className="room-buddy">
-          {look.kind === 'blob' ? (
-            <BlobBody uid={uid} palette={palette} mode={mode} lampOn={lampOn} />
-          ) : (
-            <CutoutBody url={look.url} mode={mode} />
-          )}
-        </Layer>
+        {look.kind !== 'stage' && (
+          <Layer x={540} y={220} w={540} h={500} className="room-buddy">
+            {look.kind === 'blob' ? (
+              <BlobBody uid={uid} palette={palette} mode={mode} lampOn={lampOn} />
+            ) : (
+              <CutoutBody url={look.url} mode={mode} />
+            )}
+          </Layer>
+        )}
 
-        <Desk uid={uid} desk={desk} decor={decorSet} />
+        <Desk uid={uid} desk={desk} decor={decorSet} noteShift={noteShift} />
         {decorSet.has('plant') && <Plant />}
         {mode === 'break' && <Steam />}
-        <Writing progress={progress} />
+        <Writing progress={progress} noteShift={noteShift} />
+        {/* 책상과 공책 위에 그려야 손이 공책 위에 놓인다. */}
+        {look.kind === 'stage' && <StageSeat look={look} mode={mode} still={still} />}
         {look.kind === 'blob' && (
           <Layer x={640} y={580} w={340} h={160} className="room-hands">
             <BlobHands palette={palette} mode={mode} />

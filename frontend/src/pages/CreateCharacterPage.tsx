@@ -25,6 +25,8 @@ export default function CreateCharacterPage() {
 
   // 장면 방식이면 캐릭터가 이미 책상에 앉아 있는 가로 그림 한 장을 받아서 그대로 움직이는 영상으로 만든다.
   const scene = me?.usage?.source_kind === 'scene'
+  // 캐릭터만 움직이는 방식: 어떤 그림을 올려도 책상에 앉은 모습으로 다시 그린다.
+  const stage = me?.usage?.source_kind === 'stage'
   const MAX_IMAGES = scene ? 1 : MAX_CHARACTER_IMAGES
   const videosLeft = me?.usage?.videos_left ?? null
 
@@ -84,7 +86,9 @@ export default function CreateCharacterPage() {
       <p className="muted">
         {scene
           ? '캐릭터가 책상에 앉아 공부하는 그림을 올리면, 그 그림 그대로 움직이는 램플링으로 만들어 드려요.'
-          : '좋아하는 캐릭터 이미지를 올리면 생김새를 분석해서, 스탠드 아래에서 같이 공부하는 램플링으로 만들어 드려요.'}
+          : stage
+            ? '좋아하는 캐릭터 그림을 올리면 작은 피규어 모습으로 다시 그려서, 공부방 책상에 앉아 같이 공부하는 램플링으로 만들어 드려요.'
+            : '좋아하는 캐릭터 이미지를 올리면 생김새를 분석해서, 스탠드 아래에서 같이 공부하는 램플링으로 만들어 드려요.'}
       </p>
 
       {me?.usage && (
@@ -154,7 +158,9 @@ export default function CreateCharacterPage() {
           <p className="field-hint">
             {scene
               ? '가로로 긴 그림(예: 1280x704)을 올려 주세요. 화면 가운데에 캐릭터가 있고 손과 공책이 보이면 움직임이 자연스러워요.'
-              : '정면이 잘 보이는 전신 이미지일수록 결과가 좋아요. 배경이 단순하면 더 좋아요.'}
+              : stage
+                ? '얼굴과 옷이 잘 보이는 그림일수록 닮게 나와요. 초록 배경과 분홍 책상으로 직접 만든 그림을 올리면 그 그림을 그대로 써요.'
+                : '정면이 잘 보이는 전신 이미지일수록 결과가 좋아요. 배경이 단순하면 더 좋아요.'}
           </p>
         </fieldset>
 
@@ -200,7 +206,7 @@ export default function CreateCharacterPage() {
         </fieldset>
 
         {/* 장면 방식은 올린 그림의 배경을 그대로 쓰므로 장소를 고르지 않는다. */}
-        {!scene && (
+        {!scene && !stage && (
           <fieldset className="form-section">
             <legend>공부할 장소</legend>
             <div className="theme-grid" role="radiogroup">

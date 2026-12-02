@@ -27,6 +27,14 @@ describe('creationCopy', () => {
     expect(texts.join(' ')).not.toMatch(/피규어|후보/)
   })
 
+  it('캐릭터만 움직이는 방식에서는 그림을 다시 그릴 수 있다', () => {
+    const copy = creationCopy('stage')
+
+    expect(copy.pictureStep).toBe('그림 확인')
+    expect(copy.picture.regenerate).toBe('다시 그리기')
+    expect(copy.loops.repick).toBe('그림 다시 고르기')
+  })
+
   it('장면 방식에서는 다시 만들거나 고를 그림이 없다', () => {
     const copy = creationCopy('scene')
 

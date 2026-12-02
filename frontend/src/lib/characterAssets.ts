@@ -1,13 +1,33 @@
-import type { BuddyPalette, RoomLook } from './buddy'
+import type { BuddyPalette, RoomLook, StageClip } from './buddy'
 import type { Asset, CharacterDetail } from './api'
 import { DEMO_CHARACTER, type StudyCharacter, type VideoSource } from './characters'
 
 const PALETTE_KEYS: (keyof BuddyPalette)[] = ['body', 'body_shade', 'highlight', 'cheek', 'leaf', 'ink']
 
-/** 배경을 지운 캐릭터 이미지가 있으면 방 장면에 앉힌다. */
-export function lookFromCutout(cutout: Asset | null | undefined): RoomLook | undefined {
+function stageClip(value: unknown, url?: string): StageClip | null {
+  const clip = value as Record<string, unknown> | null | undefined
+  if (!clip) return null
+  const numbers = [clip.width, clip.height, clip.edge, clip.center_x]
+  if (!numbers.every((item) => typeof item === 'number' && Number.isFinite(item) && item > 0)) return null
+  const [width, height, edge, centerX] = numbers as number[]
+  return { url, width, height, edge, centerX }
+}
+
+/**
+ * 배경을 지운 캐릭터가 있으면 방 장면에 앉힌다.
+ * clips에는 배경을 뺀 영상의 주소를 넘긴다. 목록처럼 그림만 보여 줄 때는 넘기지 않는다.
+ */
+export function lookFromCutout(
+  cutout: Asset | null | undefined,
+  clips: { study?: string; rest?: string } = {},
+): RoomLook | undefined {
   if (!cutout) return undefined
   const meta = cutout.meta ?? {}
+  if (meta.style === 'stage') {
+    const study = stageClip(meta.study, clips.study)
+    const rest = stageClip(meta.break, clips.rest) ?? study
+    if (study && rest) return { kind: 'stage', still: cutout.url, study, rest }
+  }
   const palette = meta.palette as Partial<BuddyPalette> | undefined
   if (meta.style === 'blob' && palette && PALETTE_KEYS.every((key) => typeof palette[key] === 'string')) {
     return { kind: 'blob', palette: palette as BuddyPalette }
@@ -36,14 +56,20 @@ export function toStudyCharacter(character: CharacterDetail): StudyCharacter {
     return written.length ? written : DEMO_CHARACTER.lines[key]
   }
 
+  const studyLoop = loopSource(character.assets, 'study_loop')
+  const breakLoop = loopSource(character.assets, 'break_loop')
+  const look = lookFromCutout(selectedAsset(character, 'cutout'), { study: studyLoop.mp4, rest: breakLoop.mp4 })
+  // 배경을 뺀 영상은 방 안에서만 쓸 수 있다. 화면 전체에 트는 영상으로는 넘기지 않는다.
+  const staged = look?.kind === 'stage'
+
   return {
     id: character.id,
     name: character.name,
-    studyLoop: loopSource(character.assets, 'study_loop'),
-    breakLoop: loopSource(character.assets, 'break_loop'),
+    studyLoop: staged ? {} : studyLoop,
+    breakLoop: staged ? {} : breakLoop,
     poster: selectedAsset(character, 'poster')?.url ?? character.poster_url ?? undefined,
     icon: selectedAsset(character, 'icon')?.url ?? character.icon_url ?? undefined,
-    look: lookFromCutout(selectedAsset(character, 'cutout')),
+    look,
     theme: character.theme,
     lines: {
       start: pick('start'),

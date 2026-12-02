@@ -1,6 +1,7 @@
 import type { CharacterDetail } from '../../lib/api'
 import { toStudyCharacter } from '../../lib/characterAssets'
 import type { CreationCopy } from '../../lib/creationCopy'
+import RoomThumb from '../room/RoomThumb'
 import SeamlessLoop from '../study/SeamlessLoop'
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
 export default function LoopPreview({ character, copy, pending, onApprove, onRegenerateLoops, onRepick }: Props) {
   const study = toStudyCharacter(character)
   const reviewing = character.status === 'review_loops'
+  // 배경을 뺀 영상은 방에 앉은 모습으로 보여 줘야 한다.
+  const staged = study.look?.kind === 'stage'
 
   return (
     <div className="panel-card">
@@ -25,11 +28,23 @@ export default function LoopPreview({ character, copy, pending, onApprove, onReg
 
       <div className="loop-grid">
         <figure>
-          <SeamlessLoop src={study.studyLoop} poster={study.poster} className="loop-frame" />
+          {staged ? (
+            <div className="loop-frame">
+              <RoomThumb look={study.look!} name={character.name} live mode="focus" />
+            </div>
+          ) : (
+            <SeamlessLoop src={study.studyLoop} poster={study.poster} className="loop-frame" />
+          )}
           <figcaption>집중할 때</figcaption>
         </figure>
         <figure>
-          <SeamlessLoop src={study.breakLoop} poster={study.poster} className="loop-frame" />
+          {staged ? (
+            <div className="loop-frame">
+              <RoomThumb look={study.look!} name={character.name} live mode="break" />
+            </div>
+          ) : (
+            <SeamlessLoop src={study.breakLoop} poster={study.poster} className="loop-frame" />
+          )}
           <figcaption>쉴 때</figcaption>
         </figure>
       </div>
