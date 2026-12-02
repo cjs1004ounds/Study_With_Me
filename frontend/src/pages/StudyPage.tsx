@@ -420,61 +420,64 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
         </div>
       </header>
 
-      <div className="study-timer-slot">
-        <TimerCard
-          phase={state.phase}
-          status={state.status}
-          remainingMs={timer.remainingMs}
-          progress={timer.progress}
-          completedFocus={state.completedFocus}
-          longBreakEvery={settings.timer.longBreakEvery}
-          icon={character.icon}
-          characterName={character.name}
-          restTip={restTipAt(restTipIndex)}
-          onStart={() => void handleStart()}
-          onPause={timer.pause}
-          onSkip={timer.skip}
-          onReset={timer.reset}
-        />
-      </div>
+      {/* 좁은 화면에서는 이 둘을 아래에서부터 차례로 쌓는다. */}
+      <div className="study-bottom">
+        <div className="study-timer-slot">
+          <TimerCard
+            phase={state.phase}
+            status={state.status}
+            remainingMs={timer.remainingMs}
+            progress={timer.progress}
+            completedFocus={state.completedFocus}
+            longBreakEvery={settings.timer.longBreakEvery}
+            icon={character.icon}
+            characterName={character.name}
+            restTip={restTipAt(restTipIndex)}
+            onStart={() => void handleStart()}
+            onPause={timer.pause}
+            onSkip={timer.skip}
+            onReset={timer.reset}
+          />
+        </div>
 
-      <div className="study-bottom-left">
-        <DialogueBox name={character.name} message={talk.message} onOpenLog={() => setPanel('talk')} />
-        {tasks.current ? (
-          <div className="current-task">
-            <span className="current-task-label">지금 하는 일</span>
-            <span className="current-task-text">{tasks.current.text}</span>
-            <button
-              type="button"
-              className="current-task-done"
-              onClick={() => completeTask(tasks.current!.id)}
-              aria-label="완료"
-              title="완료"
-            >
-              <Check size={16} />
-            </button>
-          </div>
-        ) : (
-          state.status === 'idle' && (
-            <button type="button" className="current-task is-empty" onClick={() => setPanel('tasks')}>
-              <ListTodo size={16} />
-              <span>오늘 할 일을 정하고 시작해 보세요</span>
-            </button>
-          )
-        )}
-
-        {!sound.started && state.status === 'idle' && (
-          <div className="study-hint">
-            <span>시작하면 배경 소리도 함께 켜져요</span>
-            <span className="study-hint-keys">
-              <kbd>Space</kbd> 시작 <kbd>F</kbd> 전체화면 <kbd>M</kbd> 음소거
-              <button type="button" className="study-hint-more" onClick={() => setHelpOpen(true)}>
-                <Keyboard size={14} />
-                전체 단축키
+        <div className="study-bottom-left">
+          <DialogueBox name={character.name} message={talk.message} onOpenLog={() => setPanel('talk')} />
+          {tasks.current ? (
+            <div className="current-task">
+              <span className="current-task-label">지금 하는 일</span>
+              <span className="current-task-text">{tasks.current.text}</span>
+              <button
+                type="button"
+                className="current-task-done"
+                onClick={() => completeTask(tasks.current!.id)}
+                aria-label="완료"
+                title="완료"
+              >
+                <Check size={16} />
               </button>
-            </span>
-          </div>
-        )}
+            </div>
+          ) : (
+            state.status === 'idle' && (
+              <button type="button" className="current-task is-empty" onClick={() => setPanel('tasks')}>
+                <ListTodo size={16} />
+                <span>오늘 할 일을 정하고 시작해 보세요</span>
+              </button>
+            )
+          )}
+
+          {!sound.started && state.status === 'idle' && (
+            <div className="study-hint">
+              <span>시작하면 배경 소리도 함께 켜져요</span>
+              <span className="study-hint-keys">
+                <kbd>Space</kbd> 시작 <kbd>F</kbd> 전체화면 <kbd>M</kbd> 음소거
+                <button type="button" className="study-hint-more" onClick={() => setHelpOpen(true)}>
+                  <Keyboard size={14} />
+                  전체 단축키
+                </button>
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
       <Drawer title="오늘 할 일" open={panel === 'tasks'} onClose={() => setPanel(null)}>
