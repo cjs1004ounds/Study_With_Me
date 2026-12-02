@@ -107,8 +107,9 @@ jobs:
   images:
     name: 이미지 올리기
     # 테스트를 모두 통과하고 main에 머지됐을 때만 올린다.
+    # GitHub가 push 이벤트를 놓쳤을 때는 main에서 직접 실행해서 만들 수 있다.
     needs: [backend, frontend, manifests]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: read
