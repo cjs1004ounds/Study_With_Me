@@ -1,13 +1,14 @@
 /**
  * 공부 화면 배경 소리.
  *
- * 로파이, 빗소리, 잔잔한 소음은 Web Audio로 직접 만들고, 모닥불과 연필 소리는 녹음을 반복해서 들려준다.
+ * 로파이와 잔잔한 소음은 Web Audio로 직접 만들고, 빗소리, 모닥불, 연필 소리는 녹음을 반복해서 들려준다.
  * 브라우저 자동 재생 정책 때문에 사용자가 버튼을 누른 뒤에 start()를 호출해야 한다.
  */
 import fireUrl from '../../assets/sounds/fire.mp3'
 import pencilUrl from '../../assets/sounds/pencil.mp3'
+import rainUrl from '../../assets/sounds/rain.mp3'
 import { createLofiChannel } from './lofi'
-import { createBrownNoise, createCrackle, createPinkNoise, createWobble, type Channel } from './nodes'
+import { createBrownNoise, type Channel } from './nodes'
 import { createSampleChannel, type SampleLoop } from './samples'
 
 export type SoundId = 'lofi' | 'rain' | 'fire' | 'pencil' | 'noise'
@@ -37,62 +38,9 @@ export const SOUND_PRESETS: { id: string; label: string; levels: SoundLevels }[]
   { id: 'lofi-only', label: '음악만', levels: { lofi: 0.6, rain: 0, fire: 0, pencil: 0, noise: 0 } },
 ]
 
-function createRain(ctx: AudioContext): Channel {
-  const output = ctx.createGain()
-  output.gain.value = 1.5
-
-  // 쏴아 하고 이어지는 빗소리. 높은 소리는 두 번 걸러서 쨍한 느낌을 없앤다.
-  const body = createPinkNoise(ctx)
-  const highpass = ctx.createBiquadFilter()
-  highpass.type = 'highpass'
-  highpass.frequency.value = 180
-  const lowpass = ctx.createBiquadFilter()
-  lowpass.type = 'lowpass'
-  lowpass.frequency.value = 2200
-  lowpass.Q.value = 0.4
-  const soften = ctx.createBiquadFilter()
-  soften.type = 'lowpass'
-  soften.frequency.value = 3800
-  soften.Q.value = 0.5
-  const bodyGain = ctx.createGain()
-  bodyGain.gain.value = 0.6
-  body.connect(highpass).connect(lowpass).connect(soften).connect(bodyGain).connect(output)
-  // 빗줄기가 굵어졌다 가늘어졌다 하는 흐름
-  const swell = createWobble(ctx, bodyGain.gain, 0.5, 0.25)
-
-  // 지붕과 먼 곳에서 들리는 낮고 둥근 소리
-  const far = createBrownNoise(ctx)
-  const farLowpass = ctx.createBiquadFilter()
-  farLowpass.type = 'lowpass'
-  farLowpass.frequency.value = 450
-  const farGain = ctx.createGain()
-  farGain.gain.value = 0.34
-  far.connect(farLowpass).connect(farGain).connect(output)
-
-  // 창문에 떨어지는 빗방울. 톡톡 하는 낮은 소리로 가끔만 들리게 한다.
-  const drops = createCrackle(ctx, {
-    minGapMs: 60,
-    maxGapMs: 260,
-    frequency: () => 700 + Math.random() * 1000,
-    q: 3,
-    decay: () => 0.02 + Math.random() * 0.03,
-    level: () => 0.03 + Math.random() * 0.07,
-  })
-  drops.output.connect(output)
-
-  return {
-    output,
-    stop() {
-      body.stop()
-      swell.stop()
-      far.stop()
-      drops.stop()
-    },
-  }
-}
-
-// 모닥불과 연필은 합성으로는 실제 소리와 거리가 멀어서 녹음을 쓴다.
+// 빗소리, 모닥불, 연필은 합성으로는 실제 소리와 거리가 멀어서 녹음을 쓴다.
 // 반복 구간은 파일을 만들 때 정한 값이다. (assets/sounds/README.md)
+const RAIN_LOOP: SampleLoop = { url: rainUrl, loopStart: 0.5, loopEnd: 21.5 }
 const FIRE_LOOP: SampleLoop = { url: fireUrl, loopStart: 0.5, loopEnd: 72.5 }
 const PENCIL_LOOP: SampleLoop = { url: pencilUrl, loopStart: 0.5, loopEnd: 32 }
 
@@ -108,7 +56,7 @@ function createNoise(ctx: AudioContext): Channel {
 
 const FACTORIES: Record<SoundId, (ctx: AudioContext) => Channel> = {
   lofi: createLofiChannel,
-  rain: createRain,
+  rain: (ctx) => createSampleChannel(ctx, RAIN_LOOP),
   fire: (ctx) => createSampleChannel(ctx, FIRE_LOOP),
   pencil: (ctx) => createSampleChannel(ctx, PENCIL_LOOP),
   noise: createNoise,

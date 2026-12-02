@@ -27,24 +27,6 @@ export function createWhiteNoise(ctx: AudioContext): AudioBufferSourceNode {
   })
 }
 
-/** Paul Kellet의 근사식으로 만든 핑크 노이즈 */
-export function createPinkNoise(ctx: AudioContext): AudioBufferSourceNode {
-  return createLoopingBuffer(ctx, (data) => {
-    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0
-    for (let i = 0; i < data.length; i += 1) {
-      const white = Math.random() * 2 - 1
-      b0 = 0.99886 * b0 + white * 0.0555179
-      b1 = 0.99332 * b1 + white * 0.0750759
-      b2 = 0.969 * b2 + white * 0.153852
-      b3 = 0.8665 * b3 + white * 0.3104856
-      b4 = 0.55 * b4 + white * 0.5329522
-      b5 = -0.7616 * b5 - white * 0.016898
-      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11
-      b6 = white * 0.115926
-    }
-  })
-}
-
 export function createBrownNoise(ctx: AudioContext): AudioBufferSourceNode {
   return createLoopingBuffer(ctx, (data) => {
     let last = 0
@@ -127,19 +109,3 @@ export function createCrackle(ctx: AudioContext, options: CrackleOptions): Chann
     },
   }
 }
-
-/**
- * 소리 크기를 느리고 불규칙하게 흔든다. 일정하게 이어지는 잡음이 기계음처럼 들리지 않게 해 준다.
- * depth가 클수록 많이 흔들리고, speed(Hz)가 클수록 빨리 흔들린다.
- */
-export function createWobble(ctx: AudioContext, target: AudioParam, depth: number, speed: number): Stoppable {
-  const source = createBrownNoise(ctx)
-  const smooth = ctx.createBiquadFilter()
-  smooth.type = 'lowpass'
-  smooth.frequency.value = speed
-  const amount = ctx.createGain()
-  amount.gain.value = depth
-  source.connect(smooth).connect(amount).connect(target)
-  return { stop: () => source.stop() }
-}
-
