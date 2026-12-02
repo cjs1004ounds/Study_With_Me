@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 
-import { createHandMask, updateHandMask } from '../../lib/stageHands'
+import { createHandMask, reachRows, updateHandMask } from '../../lib/stageHands'
 
 /**
  * 색과 투명도를 위아래로 쌓은 영상을 합쳐서 투명한 영상으로 그린다.
@@ -38,13 +38,14 @@ uniform float u_row;
 uniform float u_drop;
 uniform float u_settled;
 uniform float u_probe;
+uniform vec2 u_reach;
 
 float matte(vec2 uv) {
   return texture2D(u_video, vec2(uv.x, clamp(0.5 + uv.y * 0.5, 0.5 + u_texel, 1.0))).r;
 }
 
 float reach(float x) {
-  return min(matte(vec2(x, u_edge + 3.0 * u_row)), matte(vec2(x, u_edge + 7.0 * u_row)));
+  return min(matte(vec2(x, u_edge + u_reach.x)), matte(vec2(x, u_edge + u_reach.y)));
 }
 
 void main() {
@@ -153,6 +154,9 @@ export default function StageVideo({
     gl.uniform1f(gl.getUniformLocation(program, 'u_drop'), drop / height)
     // 영상의 책상선 근처는 흔들리므로 그보다 조금 위에서 끊는다.
     gl.uniform1f(gl.getUniformLocation(program, 'u_settled'), (edge - 3) / height)
+    // 책상선 아래 두 높이에 모두 무언가 있으면 손으로 본다. 영상 크기가 달라도 같은 비율로 잰다.
+    const [near, far] = reachRows(height)
+    gl.uniform2f(gl.getUniformLocation(program, 'u_reach'), near / height, far / height)
     gl.uniform1i(gl.getUniformLocation(program, 'u_video'), 0)
     gl.uniform1i(gl.getUniformLocation(program, 'u_hands'), 1)
     const probe = gl.getUniformLocation(program, 'u_probe')

@@ -223,6 +223,8 @@ The other images show a character. Draw that character on the stage.
 - Draw the character large: the top of the head is close to the top edge of the image,
   and the head and upper body fill most of the height above the desk.
 - Both forearms rest on top of the desk with the hands side by side in front of the chest.
+- The hands and wrists lie clearly on the desk surface: they overlap the magenta area below its top edge
+  by about the height of a hand. They do not just touch the edge.
 - The right hand holds a pencil.
 - The body and the hair below the desk top are hidden behind the desk.
 - Nothing else is on the desk: no notebook, no paper, no objects.
