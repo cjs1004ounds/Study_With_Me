@@ -107,7 +107,7 @@ export default function ProfileEditor({
           className="text-input"
           value={speechStyle}
           maxLength={40}
-          placeholder="예: 다정한 존댓말"
+          placeholder="예: 다정한 존댓말, 무뚝뚝하지만 챙겨 주는 선배"
           onChange={(e) => setSpeechStyle(e.target.value)}
         />
       </label>
@@ -116,7 +116,7 @@ export default function ProfileEditor({
           {rewriting ? '바꾸는 중' : '이 말투로 대사 바꾸기'}
         </button>
         <span className="field-hint">
-          존댓말인지 반말인지, 다정한지 밝은지 차분한지 무뚝뚝한지를 읽어서 아래 대사를 모두 바꿔요.
+          적어 둔 말투에 맞춰 아래 대사를 모두 바꿔요. 직접 고친 대사도 새로 바뀌어요.
         </span>
       </div>
       {rewriteError && <p className="notice is-error">{rewriteError}</p>}

@@ -177,6 +177,28 @@ MONTHLY_VIDEO_LIMIT=10     # 모든 사용자를 합쳐 한 달에 만들 수 �
   kubectl -n study-with-me logs deploy/worker --tail=50 | grep -i fal
   ```
 
+## 그림 읽기와 대사 쓰기 (Gemini) 연결
+
+`ANALYZER=gemini`로 바꾸면 올린 그림과 설명을 Gemini가 함께 읽어서 소개, 색, 말투, 상황별 대사를 씁니다.
+프로필 화면의 "이 말투로 대사 바꾸기"도 적어 준 말투 그대로 새로 씁니다. ("츤데레 선배", "말끝에 냥"처럼 자유롭게 적어도 됩니다)
+
+```
+ANALYZER=gemini
+GEMINI_API_KEY=...             # Google AI Studio > API keys
+GEMINI_MODEL=gemini-3.5-flash  # 바꾸고 싶을 때만
+DAILY_LINE_REWRITE_LIMIT=20    # 사용자마다 하루에 대사를 다시 쓸 수 있는 횟수
+```
+
+- **막히지 않게**: 키가 없거나, 한도를 넘었거나, 답이 이상하면 색과 낱말만 보는 기본 방식(`heuristic`)으로 대신합니다. 만들기가 실패하지는 않습니다.
+- **횟수 제한**: 대사 다시 쓰기는 하루 횟수를 넘으면 정해 둔 대사로 바꿔 줍니다.
+- **보내는 것**: 올린 그림(긴 쪽 1024px로 줄인 사본), 캐릭터 이름, 적어 준 성격과 말투. 그 밖의 정보는 보내지 않습니다.
+- **실패한 이유 보기**: 응답 코드와 내용을 로그에 남깁니다. 분석은 `worker`, 대사 다시 쓰기는 `api`에서 일어납니다.
+
+  ```bash
+  kubectl -n study-with-me logs deploy/worker --tail=50 | grep -i gemini
+  kubectl -n study-with-me logs deploy/api --tail=50 | grep -i -E "gemini|line rewrite"
+  ```
+
 ## 영상 생성 서버(ComfyUI) 연결
 
 `GENERATOR=comfyui`로 바꾸면 피규어와 루프 영상을 ComfyUI로 만듭니다.

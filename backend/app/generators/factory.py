@@ -1,6 +1,22 @@
+import logging
+
 from ..config import get_settings
 from .analyzers import AnthropicAnalyzer, HeuristicAnalyzer
 from .base import Analyzer, GenerationError, Generator
+from .gemini import GeminiAnalyzer, GeminiClient, GeminiLineWriter
+
+logger = logging.getLogger(__name__)
+
+
+def _gemini_client() -> GeminiClient | None:
+    settings = get_settings()
+    if settings.analyzer != "gemini":
+        return None
+    if not settings.gemini_api_key:
+        # 키가 빠졌다고 만들기를 막지는 않는다. 기본 방식으로 돌아간다.
+        logger.warning("ANALYZER=gemini but GEMINI_API_KEY is empty, using the basic analyzer")
+        return None
+    return GeminiClient(settings.gemini_api_key, settings.gemini_model, settings.gemini_timeout_sec)
 
 
 def get_analyzer() -> Analyzer:
@@ -9,7 +25,14 @@ def get_analyzer() -> Analyzer:
         if not settings.anthropic_api_key:
             raise GenerationError("이미지 분석 API 키가 설정되지 않았어요.")
         return AnthropicAnalyzer(settings.anthropic_api_key, settings.anthropic_model)
-    return HeuristicAnalyzer()
+    client = _gemini_client()
+    return GeminiAnalyzer(client) if client else HeuristicAnalyzer()
+
+
+def get_line_writer() -> GeminiLineWriter | None:
+    """자유롭게 적은 말투로 대사를 써 주는 모델. 쓸 수 없으면 None."""
+    client = _gemini_client()
+    return GeminiLineWriter(client) if client else None
 
 
 def get_generator() -> Generator:

@@ -1,4 +1,5 @@
 import contextlib
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
@@ -6,6 +7,8 @@ from sqlalchemy import select
 
 from ..config import get_settings
 from ..deps import CurrentUser, DbSession, RequiredUser, StorageDep
+from ..generators import factory
+from ..generators.base import GenerationError
 from ..generators.profile import CharacterProfile
 from ..generators.speech import detect_speech, lines_for
 from ..images import InvalidImage, is_scene_shape, normalize_upload
@@ -22,7 +25,9 @@ from ..schemas import (
 )
 from ..serializers import character_out, character_summary
 from ..storage import private_key
-from ..usage import use_creation, use_regeneration
+from ..usage import use_creation, use_line_rewrite, use_regeneration
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/characters", tags=["characters"])
 
@@ -174,9 +179,23 @@ def update_profile(
 
 @router.post("/{character_id}/profile/lines", response_model=LineSuggestion)
 def suggest_lines(character_id: str, payload: LineSuggestionRequest, db: DbSession, user: RequiredUser):
-    """적어 준 말투에 맞는 기본 대사를 돌려준다. 저장하지는 않는다."""
+    """적어 준 말투에 맞는 대사를 돌려준다. 저장하지는 않는다.
+
+    글을 쓰는 모델이 연결돼 있으면 적어 준 말투 그대로 새로 쓰고,
+    없거나 실패하거나 오늘 횟수를 다 썼으면 낱말로 읽은 말투의 기본 대사를 준다.
+    """
     character = get_owned_character(db, character_id, user.owner_key)
-    speech = detect_speech(payload.speech_style)
+    style = payload.speech_style.strip()
+
+    writer = factory.get_line_writer() if style else None
+    if writer and use_line_rewrite(db, user, character.id):
+        try:
+            lines = writer.write(character.name, style, character.personality)
+            return LineSuggestion(speech_style=style[:40], lines=lines)
+        except GenerationError as exc:
+            logger.warning("line rewrite failed, using the basic lines: %s", exc)
+
+    speech = detect_speech(style)
     return LineSuggestion(speech_style=speech.label, lines=lines_for(character.name, speech))
 
 
