@@ -21,14 +21,13 @@ def test_create_character(client, headers, png_bytes):
     assert body["name"] == "귤이"
     assert body["status"] == "draft"
     assert [asset["type"] for asset in body["assets"]] == ["source"]
-    assert body["poster_url"].endswith("/source-0.png")
+    source_id = body["assets"][0]["id"]
+    assert body["poster_url"] == f"/api/assets/{source_id}/file"
 
 
 def test_uploaded_file_is_served(client, headers, png_bytes):
     body = create_character(client, headers, png_bytes).json()
-    path = body["assets"][0]["url"].split("8000", 1)[1]
-
-    response = client.get(path)
+    response = client.get(body["assets"][0]["url"])
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/png"
 
@@ -86,11 +85,14 @@ def test_update_character(client, headers, png_bytes):
 
 def test_delete_character_removes_files(client, headers, png_bytes):
     body = create_character(client, headers, png_bytes).json()
-    path = body["assets"][0]["url"].split("8000", 1)[1]
+    path = f"/files/private/characters/{body['id']}/source-0.png"
+    from app.storage import get_storage
+
+    assert get_storage().path_for(path.removeprefix("/files/")).exists()
 
     assert client.delete(f"/api/characters/{body['id']}", headers=headers).status_code == 204
     assert client.get(f"/api/characters/{body['id']}", headers=headers).status_code == 404
-    assert client.get(path).status_code == 404
+    assert not get_storage().path_for(path.removeprefix("/files/")).exists()
 
 
 def test_rejects_invalid_client_id(client):
@@ -101,3 +103,23 @@ def test_rejects_invalid_client_id(client):
 def test_file_route_blocks_path_traversal(client):
     response = client.get("/files/../../app/config.py")
     assert response.status_code == 404
+
+
+def test_uploaded_images_are_private(client, headers, png_bytes, signup):
+    body = create_character(client, headers, png_bytes).json()
+    source = next(asset for asset in body["assets"] if asset["type"] == "source")
+    assert source["url"] == f"/api/assets/{source['id']}/file"
+
+    mine = client.get(source["url"])
+    assert mine.status_code == 200
+    assert mine.headers["content-type"] == "image/png"
+    assert "private" in mine.headers["cache-control"]
+
+    # 저장소 주소로 바로 받을 수 없다.
+    assert client.get(f"/files/private/characters/{body['id']}/source-0.png").status_code == 404
+
+    # 다른 사람이나 로그인하지 않은 사람은 볼 수 없다.
+    _switch_user(client, signup)
+    assert client.get(source["url"]).status_code == 404
+    client.post("/api/auth/logout")
+    assert client.get(source["url"]).status_code == 401

@@ -9,7 +9,7 @@ from ..db import SessionLocal
 from ..generators.base import GenerationError
 from ..generators.factory import get_analyzer, get_generator
 from ..models import Asset, AssetType, Character, CharacterStatus, GenerationJob, utcnow
-from ..storage import get_storage
+from ..storage import get_storage, public_key
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +91,7 @@ def _figures(db: Session, character: Character) -> None:
         asset = Asset(type=AssetType.FIGURE, storage_key="", content_type="image/png", meta={"variant": index})
         character.assets.append(asset)
         db.flush()
-        asset.storage_key = f"characters/{character.id}/figure-{asset.id}.png"
+        asset.storage_key = public_key(f"characters/{character.id}/figure-{asset.id}.png")
         storage.save(asset.storage_key, data, "image/png")
 
 
@@ -123,5 +123,5 @@ def _loops(db: Session, character: Character) -> None:
         asset = Asset(type=asset_type, storage_key="", content_type=content_type, selected=True, meta=meta)
         character.assets.append(asset)
         db.flush()
-        asset.storage_key = f"characters/{character.id}/{asset.id}-{filename}"
+        asset.storage_key = public_key(f"characters/{character.id}/{asset.id}-{filename}")
         storage.save(asset.storage_key, data, content_type)

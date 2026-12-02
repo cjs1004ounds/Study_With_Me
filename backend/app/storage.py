@@ -9,6 +9,22 @@ from typing import Protocol
 
 from .config import get_settings
 
+# 저장소 안의 두 구역. public/ 은 누구나 주소로 받을 수 있고, private/ 은 API가 주인을 확인한 뒤에만 내려준다.
+PUBLIC_PREFIX = "public/"
+PRIVATE_PREFIX = "private/"
+
+
+def public_key(path: str) -> str:
+    return PUBLIC_PREFIX + path
+
+
+def private_key(path: str) -> str:
+    return PRIVATE_PREFIX + path
+
+
+def is_private(key: str) -> bool:
+    return key.startswith(PRIVATE_PREFIX)
+
 
 class Storage(Protocol):
     def save(self, key: str, data: bytes, content_type: str) -> None: ...

@@ -1,13 +1,20 @@
 from .models import Asset, AssetType, Character
 from .schemas import AssetOut, CharacterOut, CharacterSummary, JobOut
-from .storage import Storage
+from .storage import Storage, is_private
+
+
+def asset_url(asset: Asset, storage: Storage) -> str:
+    """공개 파일은 저장소 주소를, 비공개 파일은 주인 확인을 거치는 API 주소를 돌려준다."""
+    if is_private(asset.storage_key):
+        return f"/api/assets/{asset.id}/file"
+    return storage.url(asset.storage_key)
 
 
 def asset_out(asset: Asset, storage: Storage) -> AssetOut:
     return AssetOut(
         id=asset.id,
         type=asset.type,
-        url=storage.url(asset.storage_key),
+        url=asset_url(asset, storage),
         content_type=asset.content_type,
         selected=asset.selected,
         meta=asset.meta,
@@ -17,7 +24,7 @@ def asset_out(asset: Asset, storage: Storage) -> AssetOut:
 def _selected_url(character: Character, asset_type: AssetType, storage: Storage) -> str | None:
     for asset in reversed(character.assets):
         if asset.type == asset_type and asset.selected:
-            return storage.url(asset.storage_key)
+            return asset_url(asset, storage)
     return None
 
 
