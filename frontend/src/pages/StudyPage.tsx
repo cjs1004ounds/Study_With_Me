@@ -38,7 +38,7 @@ import { useStudyTimer } from '../hooks/useStudyTimer'
 import { useTalk } from '../hooks/useTalk'
 import { useTasks } from '../hooks/useTasks'
 import { api } from '../lib/api'
-import { DEMO_CHARACTER, pickLine, speaksPolitely, type StudyCharacter } from '../lib/characters'
+import { DEMO_CHARACTER, goalLine, pickLine, unlockLine, type StudyCharacter } from '../lib/characters'
 import { josa } from '../lib/korean'
 import { restTipAt } from '../lib/restTips'
 import { hasVideo, newlyUnlocked, resolveTime, resolveWeather } from '../lib/room'
@@ -67,7 +67,8 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   const [finishOpen, setFinishOpen] = useState(false)
   const [finishLine, setFinishLine] = useState('')
   const [helpOpen, setHelpOpen] = useState(false)
-  const [unlockNews, setUnlockNews] = useState<string[] | null>(null)
+  // 구간이 바뀔 때 하는 말 뒤에 차례로 알릴 말 (목표를 채움, 새 소품이 생김)
+  const [news, setNews] = useState<string[]>([])
 
   const talk = useTalk(character.id)
   const { say } = talk
@@ -94,7 +95,10 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   const recordFocus = useCallback(
     (event: PhaseEndEvent) => {
       if (event.phase !== 'focus') return
-      const before = totalSeconds(listSessions())
+      const earlier = listSessions()
+      const before = totalSeconds(earlier)
+      const day = new Date(event.endedAt)
+      const goal = settings.dailyGoalMinutes * 60
       addSession({
         characterId: character.id,
         startedAt: new Date(event.endedAt - event.elapsedMs).toISOString(),
@@ -105,11 +109,15 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
       const after = listSessions()
       setSessions(after)
       void syncSessions()
+      const fresh: string[] = []
+      // 이번 집중 시간으로 오늘 목표를 처음 넘겼으면 알아봐 준다.
+      if (secondsOnDay(earlier, day) < goal && secondsOnDay(after, day) >= goal) fresh.push(goalLine(character.lines))
       // 공부 시간이 쌓여서 새 소품이 생기면 캐릭터가 알려 준다.
       const unlocked = newlyUnlocked(before, totalSeconds(after))
-      if (unlocked.length > 0) setUnlockNews(unlocked.map((item) => item.label))
+      if (unlocked.length > 0) fresh.push(unlockLine(character.lines, unlocked.map((item) => item.label)))
+      if (fresh.length > 0) setNews((queue) => [...queue, ...fresh])
     },
-    [character.id],
+    [character.id, character.lines, settings.dailyGoalMinutes],
   )
 
   const handlePhaseEnd = useCallback(
@@ -131,20 +139,15 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
 
   const timer = useStudyTimer({ config: settings.timer, onPhaseEnd: handlePhaseEnd })
 
+  // 알릴 말은 앞의 말을 읽을 틈을 두고 하나씩 한다.
   useEffect(() => {
-    if (!unlockNews) return
-    const names = unlockNews.join(', ')
+    if (news.length === 0) return
     const timeout = window.setTimeout(() => {
-      const news = josa(names, '이', '가')
-      say(
-        speaksPolitely(character.lines)
-          ? `방에 ${news} 생겼어요! 꾸미기에서 볼 수 있어요.`
-          : `방에 ${news} 생겼어! 꾸미기에서 볼 수 있어.`,
-      )
-      setUnlockNews(null)
+      say(news[0])
+      setNews((queue) => queue.slice(1))
     }, 4500)
     return () => window.clearTimeout(timeout)
-  }, [unlockNews, say, character.lines])
+  }, [news, say])
   const { state } = timer
   const isRunning = state.status === 'running'
   const isBreak = state.phase !== 'focus'
