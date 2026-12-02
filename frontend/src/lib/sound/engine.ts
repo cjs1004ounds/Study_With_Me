@@ -42,6 +42,7 @@ export const SOUND_PRESETS: { id: string; label: string; levels: SoundLevels }[]
 
 function createRain(ctx: AudioContext): Channel {
   const output = ctx.createGain()
+  output.gain.value = 2.4
 
   const body = createPinkNoise(ctx)
   const highpass = ctx.createBiquadFilter()
@@ -106,6 +107,7 @@ function createFire(ctx: AudioContext): Channel {
 
 function createPencil(ctx: AudioContext): Channel {
   const output = ctx.createGain()
+  output.gain.value = 3
   const source = createPinkNoise(ctx)
   const band = ctx.createBiquadFilter()
   band.type = 'bandpass'

@@ -87,6 +87,8 @@ function playNoiseHit(
   filter.type = type
   filter.frequency.value = frequency
   const gain = ctx.createGain()
+  // 예약한 시각 전까지 잡음이 새지 않게 닫아 둔다.
+  gain.gain.value = 0
   gain.gain.setValueAtTime(level, time)
   gain.gain.exponentialRampToValueAtTime(0.0001, time + decay)
   noise.connect(filter).connect(gain).connect(dest)
@@ -98,6 +100,8 @@ function playNoiseHit(
 
 export function createLofiChannel(ctx: AudioContext): Channel {
   const output = ctx.createGain()
+  // 다른 소리와 같은 슬라이더 위치에서 비슷한 크기로 들리게 맞춘다.
+  output.gain.value = 3.2
 
   // 전체를 살짝 먹먹하게 만들어 오래 들어도 피곤하지 않게 한다.
   const tone = ctx.createBiquadFilter()
@@ -120,7 +124,7 @@ export function createLofiChannel(ctx: AudioContext): Channel {
     frequency: () => 3000 + Math.random() * 3000,
     q: 2,
     decay: () => 0.004 + Math.random() * 0.01,
-    level: () => 0.02 + Math.random() * 0.05,
+    level: () => 0.006 + Math.random() * 0.012,
   })
   vinyl.output.connect(output)
 
