@@ -43,7 +43,20 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
       - name: ffmpeg 설치
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+        # 패키지 서버가 응답하지 않으면 apt-get이 한없이 기다려서 작업이 멈춘다.
+        # 연결마다 기다리는 시간을 정해 두고, 안 되면 몇 번 다시 해 본 뒤 실패로 끝낸다.
+        timeout-minutes: 8
+        run: |
+          options="-o Acquire::Retries=2 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20"
+          for attempt in 1 2 3; do
+            if sudo timeout 120 apt-get update $options \
+              && sudo timeout 150 apt-get install -y --no-install-recommends $options ffmpeg; then
+              exit 0
+            fi
+            echo "ffmpeg 설치에 실패해서 다시 시도합니다 (${attempt}번째)"
+            sleep 5
+          done
+          exit 1
       - name: 의존성 설치
         run: pip install -r requirements.txt -r requirements-dev.txt
       - name: 린트
