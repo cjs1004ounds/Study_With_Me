@@ -1057,16 +1057,19 @@
   position: fixed;
   inset: 0;
   font-family:
-    Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    'Pretendard Variable', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
-.pip-video,
-.pip-video .loop-video {
+.pip-scene,
+.pip-scene .scene {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+}
+
+/* 세로로 긴 화면 규칙이 작은 창에는 적용되지 않게 한다. */
+.pip-scene .scene {
+  bottom: 0;
+  mask-image: none;
 }
 
 .pip-overlay {
@@ -1141,4 +1144,156 @@
 
 .pip.is-break .pip-progress span {
   background: #e0a15e;
+}
+
+/* 꾸미기 패널 */
+.decor-empty {
+  margin: 8px 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.decor-next {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 6px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--surface-strong);
+}
+
+.decor-next-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 14px;
+}
+
+.decor-next-text span {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.decor-next-text em {
+  flex-basis: 100%;
+  font-style: normal;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.decor-next-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(59, 47, 42, 0.1);
+  overflow: hidden;
+}
+
+.decor-next-bar span {
+  display: block;
+  height: 100%;
+  background: #e9b949;
+  transform-origin: left;
+}
+
+.decor-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decor-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.decor-item:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.decor-item.is-on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.decor-item.is-locked {
+  cursor: default;
+  border-style: dashed;
+  background: transparent;
+}
+
+.decor-item-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.decor-item.is-locked .decor-item-name {
+  color: var(--text-muted);
+}
+
+.decor-item-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.decor-item.is-on .decor-item-state {
+  color: var(--accent-strong);
+}
+
+.swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.swatch span {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 0 0 1px rgba(59, 47, 42, 0.12),
+    0 0 0 3px transparent;
+  transition: box-shadow 0.15s ease;
+}
+
+.swatch.is-active span {
+  box-shadow:
+    inset 0 0 0 1px rgba(59, 47, 42, 0.12),
+    0 0 0 3px var(--accent);
+}
+
+.swatch em {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--text-muted);
 }
