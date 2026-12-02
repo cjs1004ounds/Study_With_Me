@@ -1,0 +1,159 @@
+import { useState, type FormEvent } from 'react'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+
+import { useAuth } from '../hooks/useAuth'
+import { api, ApiError } from '../lib/api'
+
+const ERROR_TEXT: Record<string, string> = {
+  cancelled: '로그인을 취소했어요.',
+  state: '로그인 요청이 만료됐어요. 다시 시도해 주세요.',
+  provider: '지금은 쓸 수 없는 로그인 방식이에요.',
+  provider_error: '카카오나 네이버와 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
+}
+
+function safeNext(value: string | null): string {
+  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/'
+}
+
+export default function LoginPage() {
+  const { status, me, login, signup } = useAuth()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next'))
+  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(() => ERROR_TEXT[params.get('error') ?? ''] ?? null)
+
+  if (me?.user) return <Navigate to={next} replace />
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      if (mode === 'login') await login(email, password)
+      else await signup(email, password, name)
+      navigate(next, { replace: true })
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : '로그인하지 못했어요.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const providers = me?.providers ?? []
+
+  return (
+    <section className="page auth-page">
+      <div className="auth-card">
+        <header>
+          <img className="auth-icon" src="/placeholder/icon.png" alt="" width={64} height={64} />
+          <h1>{mode === 'login' ? '로그인' : '가입하기'}</h1>
+          <p className="muted">로그인하면 내 캐릭터를 만들 수 있고, 공부 기록이 다른 기기에서도 이어져요.</p>
+        </header>
+
+        {status === 'offline' && <p className="notice is-error">서버에 연결되지 않아 지금은 로그인할 수 없어요.</p>}
+        {error && (
+          <p className="notice is-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        {providers.length > 0 && (
+          <div className="auth-social">
+            {providers.map((provider) => (
+              <a key={provider.id} className={`social-button is-${provider.id}`} href={api.oauthStartUrl(provider.id, next)}>
+                <span className="social-mark" aria-hidden="true">
+                  {provider.id === 'kakao' ? <KakaoMark /> : <NaverMark />}
+                </span>
+                {provider.label}로 시작하기
+              </a>
+            ))}
+            <p className="auth-divider">
+              <span>또는 이메일로</span>
+            </p>
+          </div>
+        )}
+
+        <form className="auth-form" onSubmit={submit}>
+          <label>
+            <span>이메일</span>
+            <input
+              className="text-input"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </label>
+          <label>
+            <span>비밀번호</span>
+            <input
+              className="text-input"
+              type="password"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              minLength={mode === 'signup' ? 8 : undefined}
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+            {mode === 'signup' && <em className="field-hint">8자 이상</em>}
+          </label>
+          {mode === 'signup' && (
+            <label>
+              <span>부를 이름</span>
+              <input
+                className="text-input"
+                maxLength={40}
+                required
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="캐릭터가 이 이름으로 불러 줘요"
+              />
+            </label>
+          )}
+          <button type="submit" className="button-primary" disabled={busy || status !== 'ready'}>
+            {busy ? '잠시만요' : mode === 'login' ? '로그인' : '가입하기'}
+          </button>
+        </form>
+
+        <p className="auth-switch">
+          {mode === 'login' ? '처음이라면' : '이미 가입했다면'}{' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              setMode(mode === 'login' ? 'signup' : 'login')
+              setError(null)
+            }}
+          >
+            {mode === 'login' ? '이메일로 가입하기' : '로그인하기'}
+          </button>
+        </p>
+      </div>
+    </section>
+  )
+}
+
+function KakaoMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18">
+      <path
+        fill="currentColor"
+        d="M12 3.5c-5.25 0-9.5 3.33-9.5 7.44 0 2.62 1.73 4.92 4.35 6.25l-.9 3.33c-.08.3.26.54.52.37l3.97-2.62c.5.06 1.02.1 1.56.1 5.25 0 9.5-3.33 9.5-7.43S17.25 3.5 12 3.5z"
+      />
+    </svg>
+  )
+}
+
+function NaverMark() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16">
+      <path fill="currentColor" d="M15.56 12.72 8.2 2H2v20h6.44V11.28L15.8 22H22V2h-6.44z" />
+    </svg>
+  )
+}

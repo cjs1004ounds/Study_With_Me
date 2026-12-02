@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 
 from ..config import get_settings
-from ..deps import ClientId, DbSession
+from ..deps import DbSession, OwnerId
 from ..models import StudySession
 from ..schemas import CharacterTotal, DailyTotal, StatsOut, StudySessionIn, StudySessionOut
 
@@ -19,21 +19,19 @@ def _as_utc(value: datetime) -> datetime:
 
 
 @router.post("/sessions", response_model=StudySessionOut, status_code=status.HTTP_201_CREATED)
-def create_session(payload: StudySessionIn, db: DbSession, client_id: ClientId):
+def create_session(payload: StudySessionIn, db: DbSession, owner_id: OwnerId):
     if payload.ended_at < payload.started_at:
         raise HTTPException(status_code=400, detail="끝난 시각이 시작 시각보다 빠릅니다.")
 
     if payload.client_ref:
         existing = db.scalar(
-            select(StudySession).where(
-                StudySession.owner_id == client_id, StudySession.client_ref == payload.client_ref
-            )
+            select(StudySession).where(StudySession.owner_id == owner_id, StudySession.client_ref == payload.client_ref)
         )
         if existing:
             return existing
 
     session = StudySession(
-        owner_id=client_id,
+        owner_id=owner_id,
         character_id=payload.character_id,
         started_at=_as_utc(payload.started_at),
         ended_at=_as_utc(payload.ended_at),
@@ -50,12 +48,12 @@ def create_session(payload: StudySessionIn, db: DbSession, client_id: ClientId):
 @router.get("/sessions", response_model=list[StudySessionOut])
 def list_sessions(
     db: DbSession,
-    client_id: ClientId,
+    owner_id: OwnerId,
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
 ):
     return db.scalars(
         select(StudySession)
-        .where(StudySession.owner_id == client_id)
+        .where(StudySession.owner_id == owner_id)
         .order_by(StudySession.started_at.desc())
         .limit(limit)
     ).all()
@@ -73,7 +71,7 @@ def _streak(days_with_study: set[date], today: date) -> int:
 @router.get("/stats", response_model=StatsOut)
 def get_stats(
     db: DbSession,
-    client_id: ClientId,
+    owner_id: OwnerId,
     days: Annotated[int, Query(ge=1, le=90)] = 7,
     tz: Annotated[str | None, Query(description="IANA 시간대 (예: Asia/Seoul)")] = None,
 ):
@@ -83,7 +81,7 @@ def get_stats(
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise HTTPException(status_code=400, detail="알 수 없는 시간대예요.") from exc
 
-    sessions = db.scalars(select(StudySession).where(StudySession.owner_id == client_id)).all()
+    sessions = db.scalars(select(StudySession).where(StudySession.owner_id == owner_id)).all()
 
     by_day: dict[date, int] = defaultdict(int)
     by_character: dict[str, int] = defaultdict(int)

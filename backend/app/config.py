@@ -60,6 +60,21 @@ class Settings(BaseSettings):
     comfyui_figure_workflow: Path = BASE_DIR / "app" / "generators" / "workflows" / "figure.json"
     comfyui_loop_workflow: Path = BASE_DIR / "app" / "generators" / "workflows" / "loop.json"
 
+    # 로그인
+    # 로그인 후 돌아갈 웹 주소. 운영에서는 PUBLIC_BASE_URL과 같다.
+    frontend_url: str = "http://localhost:5173"
+    session_days: int = 30
+    # 운영(HTTPS)에서는 true로 둔다.
+    cookie_secure: bool = False
+    kakao_client_id: str | None = None
+    kakao_client_secret: str | None = None
+    naver_client_id: str | None = None
+    naver_client_secret: str | None = None
+
+    # 비용이 드는 생성 작업 제한 (로그인한 사용자 기준)
+    daily_character_limit: int = 2
+    regenerate_limit: int = 3
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

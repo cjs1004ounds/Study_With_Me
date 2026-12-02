@@ -277,3 +277,32 @@ input[type='checkbox'] {
   min-height: 100vh;
   background: var(--bg);
 }
+
+.nav-account,
+.nav-login {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+}
+
+.nav-login {
+  border: 1px solid var(--border);
+}
+
+.nav-account-name {
+  max-width: 8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 560px) {
+  .nav-account-name {
+    display: none;
+  }
+
+  .nav-account,
+  .nav-login {
+    margin-left: 0;
+  }
+}

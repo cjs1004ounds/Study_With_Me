@@ -106,3 +106,44 @@ class FigureSelect(BaseModel):
 
 class RegenerateRequest(BaseModel):
     step: Literal["analyze", "figure", "loops"]
+
+
+# ---------- 로그인 ----------
+
+EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
+
+
+class SignupIn(BaseModel):
+    email: str = Field(pattern=EMAIL_PATTERN, max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+    display_name: str = Field(min_length=1, max_length=40)
+
+
+class LoginIn(BaseModel):
+    email: str = Field(max_length=255)
+    password: str = Field(max_length=128)
+
+
+class UserOut(BaseModel):
+    id: str
+    display_name: str
+    email: str | None
+    providers: list[str]
+
+
+class ProviderOut(BaseModel):
+    id: str
+    label: str
+
+
+class UsageOut(BaseModel):
+    daily_character_limit: int
+    created_today: int
+    regenerate_limit: int
+    resets_at: datetime
+
+
+class MeOut(BaseModel):
+    user: UserOut | None
+    providers: list[ProviderOut]
+    usage: UsageOut | None

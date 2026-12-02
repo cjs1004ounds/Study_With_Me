@@ -98,7 +98,8 @@ services:
       context: ./frontend
       target: dev
     environment:
-      VITE_API_URL: http://localhost:8000
+      # 개발 서버가 /api 요청을 API 컨테이너로 넘긴다.
+      API_PROXY_TARGET: http://api:8000
     ports:
       - "5173:5173"
     depends_on:
