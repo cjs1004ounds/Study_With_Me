@@ -16,6 +16,7 @@ VIDEO = "video"
 LINES = "lines"
 TALK = "talk"
 ASSIST = "assist"
+LOGIN_FAIL = "login_fail"
 
 
 def _today_start_utc() -> datetime:
@@ -87,6 +88,23 @@ def talks_left(db: Session, user: User) -> int:
 
 def use_assist(db: Session, user: User, character_id: str | None = None) -> bool:
     return use_daily(db, user, ASSIST, get_settings().daily_assist_limit, character_id)
+
+
+def login_is_locked(db: Session, user: User) -> bool:
+    """최근에 비밀번호를 너무 많이 틀렸으면 True"""
+    settings = get_settings()
+    since = datetime.now(UTC) - timedelta(minutes=settings.login_fail_window_min)
+    failures = db.scalar(
+        select(func.count())
+        .select_from(UsageEvent)
+        .where(UsageEvent.user_id == user.id, UsageEvent.kind == LOGIN_FAIL, UsageEvent.created_at >= since)
+    )
+    return failures >= settings.login_fail_limit
+
+
+def record_login_failure(db: Session, user: User) -> None:
+    db.add(UsageEvent(user_id=user.id, kind=LOGIN_FAIL))
+    db.commit()
 
 
 def next_reset_at() -> datetime:

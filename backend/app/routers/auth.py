@@ -24,7 +24,7 @@ from ..deps import ClientId, CurrentUser, DbSession, RequiredUser, StorageDep
 from ..generators import factory
 from ..models import Character, StudySession, User
 from ..schemas import LoginIn, MeOut, ProviderOut, SignupIn, UsageOut, UserOut
-from ..usage import created_today, next_reset_at, videos_this_month
+from ..usage import created_today, login_is_locked, next_reset_at, record_login_failure, videos_this_month
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -122,7 +122,17 @@ def signup(payload: SignupIn, response: Response, db: DbSession, client_id: Clie
 @router.post("/login", response_model=MeOut)
 def login(payload: LoginIn, response: Response, db: DbSession, client_id: ClientId):
     user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
+    # 비밀번호를 끝없이 넣어 보지 못하게, 한 계정에서 너무 많이 틀리면 잠깐 막는다.
+    # 막힌 동안에는 맞는 비밀번호도 받지 않는다.
+    if user is not None and login_is_locked(db, user):
+        minutes = get_settings().login_fail_window_min
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"로그인을 너무 많이 시도했어요. {minutes}분쯤 뒤에 다시 해 주세요.",
+        )
     if user is None or not verify_password(payload.password, user.password_hash):
+        if user is not None:
+            record_login_failure(db, user)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="이메일이나 비밀번호가 맞지 않아요.")
     token, expires = create_session(db, user)
     _set_session_cookie(response, token, expires)

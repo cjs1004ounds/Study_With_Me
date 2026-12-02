@@ -266,3 +266,4 @@ COMFYUI_URL=http://192.168.0.10:8188
 | 영상이 안 보임 | `PUBLIC_ORIGIN`이 실제 접속 주소와 같은지, `/storage/` 경로가 열리는지 |
 | 업로드가 413 오류 | nginx `client_max_body_size`(32MB)와 `MAX_UPLOAD_MB` 값 |
 | 생성이 멈춰 있음 | `worker` 로그, `redis` 상태, ComfyUI 주소 |
+| 이메일 로그인이 429 오류 | 한 계정에서 15분 안에 비밀번호를 10번 틀리면 15분쯤 막힙니다. (`LOGIN_FAIL_LIMIT`, `LOGIN_FAIL_WINDOW_MIN`) |
