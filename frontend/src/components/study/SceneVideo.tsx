@@ -41,16 +41,20 @@ export default function SceneVideo({ src, poster, label }: Props) {
   }, [currentKey])
 
   return (
-    <div className="scene" role="img" aria-label={label}>
-      {poster && <img className="scene-poster" src={poster} alt="" />}
-      {layers.map((layer, index) => (
-        <SeamlessLoop
-          key={layer.key}
-          src={layer.src}
-          poster={index === 0 ? poster : undefined}
-          className={`scene-layer ${index === layers.length - 1 ? 'is-entering' : ''}`}
-        />
-      ))}
-    </div>
+    <>
+      {/* 세로 화면에서 영상 아래쪽을 채우는 흐린 배경 */}
+      {poster && <img className="scene-backdrop" src={poster} alt="" aria-hidden="true" />}
+      <div className="scene" role="img" aria-label={label}>
+        {poster && <img className="scene-poster" src={poster} alt="" />}
+        {layers.map((layer, index) => (
+          <SeamlessLoop
+            key={layer.key}
+            src={layer.src}
+            poster={index === 0 ? poster : undefined}
+            className={`scene-layer ${index === layers.length - 1 ? 'is-entering' : ''}`}
+          />
+        ))}
+      </div>
+    </>
   )
 }
