@@ -180,6 +180,17 @@ TEST_DATABASE_URL=postgresql+psycopg://user:pass@localhost:5432/test_db pytest
 
 `make test`, `make lint`로 한 번에 실행할 수도 있습니다.
 
+### 화면을 한 바퀴 돌려 보기
+
+큰 변경을 한 뒤에는 브라우저로 주요 화면을 한 바퀴 돌려 봅니다. 백엔드를 가짜 생성기로 띄우고 가입, 캐릭터 만들기, 공부, 기록, 삭제, 로그아웃까지 눌러 보면서 화면 오류, 막힌 단계, 화면 밖으로 나간 단추, 접근성 문제(axe, WCAG 2 A와 AA)를 모읍니다. 외부 API와 돈이 드는 생성은 쓰지 않습니다.
+
+```bash
+pip install playwright && playwright install chromium   # 처음 한 번
+make qa                                                  # 넓은 화면(1440)과 휴대폰(390)
+```
+
+결과는 `qa-out/<이름>/`에 화면 그림과 `findings.json`으로 남고, 문제가 있으면 실패로 끝납니다. 8000번과 5173번 포트를 쓰므로 개발 서버는 꺼 두고 돌립니다. 이미 깔린 크롬을 쓰려면 `QA_CHROME`에 경로를 줍니다. Gemini가 필요한 기능(말 걸기 등)과 실제 영상 생성은 여기서 확인하지 않습니다.
+
 ## 쓰고 있는 소리
 
 빗소리, 모닥불, 연필 소리는 Pixabay에서 받은 녹음을 다듬어서 씁니다. 출처와 다듬은 내용은 [frontend/src/assets/sounds/README.md](frontend/src/assets/sounds/README.md)에 있습니다.
