@@ -102,6 +102,8 @@ export function createCrackle(ctx: AudioContext, options: CrackleOptions): Chann
     band.Q.value = options.q
     const env = ctx.createGain()
     const decay = options.decay()
+    // 예약한 시각 전까지는 기본값 1이 적용되므로, 미리 0으로 닫아 두지 않으면 잡음이 그대로 새어 나온다.
+    env.gain.value = 0
     env.gain.setValueAtTime(0, time)
     env.gain.linearRampToValueAtTime(options.level(), time + 0.002)
     env.gain.exponentialRampToValueAtTime(0.0001, time + decay)
