@@ -33,6 +33,11 @@ FINISH_RULES = """- 오늘 공부를 마친 사용자에게 하는 인사다. �
 - 공부한 시간이 짧거나 끝낸 일이 없어도 나무라지 않는다. 자리에 앉은 것부터 알아준다.
 - 숫자를 지어내지 않는다. 아래에 적힌 것만 말한다."""
 
+START_RULES = """- 오늘 공부를 시작하는 사용자에게 하는 첫 인사다.
+- 남은 할 일이 있으면 그 가운데 첫 번째 것부터 해 보자고 가볍게 권한다. 없으면 무엇부터 할지 정해 보자고 한다.
+- 어제 공부했거나 며칠째 이어서 하고 있으면 한 번 짚어 준다. 그렇지 않아도 나무라지 않는다.
+- 숫자를 지어내지 않는다. 아래에 적힌 것만 말한다."""
+
 WEEK_RULES = """- 지난 7일의 공부 기록을 보고 두세 문장으로 돌아본다. 한두 문장 규칙보다 이 규칙이 먼저다.
 - 가장 많이 한 날이나 꾸준히 한 것처럼 기록에서 보이는 사실 하나를 짚어 준다.
 - 다음 주에 해 볼 만한 작은 제안을 하나만 한다. 부담스럽지 않게 말한다.
@@ -70,12 +75,15 @@ class Moment:
 
 @dataclass
 class DaySummary:
-    """공부를 마칠 때의 하루 요약"""
+    """공부를 시작하거나 마칠 때의 하루 요약"""
 
     today_minutes: int = 0
     goal_minutes: int = 0
     streak_days: int = 0
     done_tasks: list[str] = field(default_factory=list)
+    # 시작할 때만 쓴다.
+    yesterday_minutes: int = 0
+    pending_tasks: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -174,6 +182,18 @@ class GeminiBuddy:
             facts.append(f"연속으로 공부한 날: {day.streak_days}일")
         facts.append("오늘 끝낸 일: " + (", ".join(day.done_tasks) if day.done_tasks else "없음"))
         request = "\n".join(facts) + f"\n\n{name}의 마무리 인사만 쓴다."
+        return clean_reply(self.client.generate(system, [{"text": request}]), name)
+
+    def start_greeting(self, name: str, profile: CharacterProfile, day: DaySummary) -> str:
+        """오늘 공부를 시작하는 사용자에게 그날 상황에 맞춰 첫 인사를 한다."""
+        system = "\n".join([persona(name, profile), RULES, START_RULES])
+        facts = [f"어제 공부한 시간: {day.yesterday_minutes}분", f"오늘 이미 공부한 시간: {day.today_minutes}분"]
+        if day.streak_days > 1:
+            facts.append(f"연속으로 공부한 날: {day.streak_days}일")
+        if day.goal_minutes:
+            facts.append(f"하루 목표: {day.goal_minutes}분")
+        facts.append("남은 할 일(순서대로): " + (", ".join(day.pending_tasks) if day.pending_tasks else "아직 없음"))
+        request = "\n".join(facts) + f"\n\n{name}의 첫 인사만 쓴다."
         return clean_reply(self.client.generate(system, [{"text": request}]), name)
 
     def week_review(self, name: str, profile: CharacterProfile, week: WeekSummary) -> str:

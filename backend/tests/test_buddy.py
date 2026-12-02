@@ -108,6 +108,22 @@ def test_finish_remark_only_gets_what_happened_today():
     assert "오늘 끝낸 일: 수학 3단원" in request
 
 
+def test_start_greeting_gets_the_pending_tasks_and_yesterday():
+    seen: list[dict] = []
+    buddy = GeminiBuddy(answering("어제도 왔었냥. 오늘은 수학 3단원부터 하자냥.", seen))
+    day = DaySummary(yesterday_minutes=45, streak_days=4, goal_minutes=120, pending_tasks=["수학 3단원", "영어 단어"])
+
+    line = buddy.start_greeting("나비", PROFILE, day)
+
+    assert line == "어제도 왔었냥. 오늘은 수학 3단원부터 하자냥."
+    system = seen[0]["system_instruction"]["parts"][0]["text"]
+    request = seen[0]["contents"][0]["parts"][0]["text"]
+    assert "첫 인사" in system
+    assert "어제 공부한 시간: 45분" in request
+    assert "연속으로 공부한 날: 4일" in request
+    assert "남은 할 일(순서대로): 수학 3단원, 영어 단어" in request
+
+
 def test_week_review_gets_the_days_and_the_week_before():
     seen: list[dict] = []
     buddy = GeminiBuddy(answering("수요일에 제일 오래 했다냥. 다음 주엔 월요일에 십 분만 먼저 앉아 보자냥.", seen))
@@ -160,6 +176,11 @@ class FakeBuddy:
         self.calls.append(("remark", name, day.today_minutes, tuple(day.done_tasks)))
         self._maybe_fail()
         return "오늘도 수고했다냥."
+
+    def start_greeting(self, name, profile, day):
+        self.calls.append(("start", name, day.yesterday_minutes, tuple(day.pending_tasks)))
+        self._maybe_fail()
+        return "오늘은 수학부터 하자냥."
 
     def week_review(self, name, profile, week):
         self.calls.append(("week", name, week.total_minutes, week.previous_minutes, week.active_days))
@@ -253,6 +274,20 @@ def test_remark_is_written_for_the_day(client, headers, character_id, monkeypatc
 
     assert response.json() == {"line": "오늘도 수고했다냥."}
     assert buddy.calls == [("remark", "나비", 50, ("수학 3단원",))]
+
+
+def test_start_remark_is_written_from_the_pending_tasks(client, headers, character_id, monkeypatch):
+    buddy = FakeBuddy()
+    monkeypatch.setattr(factory, "get_buddy", lambda: buddy)
+
+    response = client.post(
+        f"/api/characters/{character_id}/remark",
+        json={"kind": "start", "yesterday_minutes": 40, "pending_tasks": ["수학 3단원", " "]},
+        headers=headers,
+    )
+
+    assert response.json() == {"line": "오늘은 수학부터 하자냥."}
+    assert buddy.calls == [("start", "나비", 40, ("수학 3단원",))]
 
 
 def test_remark_is_empty_when_the_model_cannot_be_used(client, headers, character_id, monkeypatch):

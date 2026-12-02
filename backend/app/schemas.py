@@ -138,10 +138,15 @@ class TalkReply(BaseModel):
 
 
 class RemarkRequest(BaseModel):
+    # finish: 공부를 마칠 때의 인사, start: 하루의 첫 인사
+    kind: Literal["finish", "start"] = "finish"
     today_minutes: int = Field(default=0, ge=0, le=1440)
     goal_minutes: int = Field(default=0, ge=0, le=1440)
     streak_days: int = Field(default=0, ge=0, le=10000)
     done_tasks: list[Annotated[str, Field(max_length=120)]] = Field(default_factory=list, max_length=8)
+    # 시작 인사에만 쓴다.
+    yesterday_minutes: int = Field(default=0, ge=0, le=1440)
+    pending_tasks: list[Annotated[str, Field(max_length=120)]] = Field(default_factory=list, max_length=8)
 
 
 class RemarkOut(BaseModel):

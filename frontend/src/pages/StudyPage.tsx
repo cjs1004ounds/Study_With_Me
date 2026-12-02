@@ -42,7 +42,8 @@ import { DEMO_CHARACTER, goalLine, pickLine, unlockLine, type StudyCharacter } f
 import { josa } from '../lib/korean'
 import { restTipAt } from '../lib/restTips'
 import { hasVideo, newlyUnlocked, resolveTime, resolveWeather } from '../lib/room'
-import { addSession, listSessions, secondsOnDay, streakDays, totalSeconds } from '../lib/sessions'
+import { addSession, dayKey, listSessions, secondsOnDay, streakDays, totalSeconds } from '../lib/sessions'
+import { loadJSON, saveJSON } from '../lib/storage'
 import { DEFAULT_SETTINGS, type StudySettings } from '../lib/studySettings'
 import { syncSessions } from '../lib/sync'
 import { PHASE_LABEL, formatClock, formatDuration, type PhaseEndEvent } from '../lib/timer'
@@ -78,6 +79,8 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   // 말 걸기와 마무리 인사는 서버에 있는 캐릭터만 된다. 기본 캐릭터는 브라우저에만 있다.
   const canTalk = assistant && character.id !== DEMO_CHARACTER.id
   const remarkRequest = useRef(0)
+  // 미리 받아 둔 오늘의 첫 인사. 시작을 누를 때 한 번 쓴다.
+  const greeting = useRef<string | null>(null)
 
   const notify = useCallback(
     (title: string, body: string) => {
@@ -152,10 +155,50 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   const isRunning = state.status === 'running'
   const isBreak = state.phase !== 'focus'
 
+  // 하루의 첫 인사는 남은 할 일과 최근 기록에 맞춰 쓴 것을 미리 받아 둔다. 캐릭터마다 하루에 한 번만 받는다.
+  // 시작을 누를 때까지 오지 않으면 미리 써 둔 대사를 쓰므로 시작이 늦어지지 않는다.
+  useEffect(() => {
+    if (!canTalk) return
+    const now = new Date()
+    const key = `greeting.${character.id}`
+    if (loadJSON<string | null>(key, null) === dayKey(now)) return
+    const saved = listSessions()
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+    const controller = new AbortController()
+    api
+      .remark(
+        character.id,
+        {
+          kind: 'start',
+          today_minutes: Math.round(secondsOnDay(saved, now) / 60),
+          yesterday_minutes: Math.round(secondsOnDay(saved, yesterday) / 60),
+          goal_minutes: settings.dailyGoalMinutes,
+          streak_days: streakDays(saved, now),
+          done_tasks: [],
+          pending_tasks: tasks.tasks
+            .filter((task) => !task.done)
+            .map((task) => task.text)
+            .slice(0, 8),
+        },
+        controller.signal,
+      )
+      .then((result) => {
+        greeting.current = result.line
+        // 받은 날을 적어 둬서 오늘은 다시 받지 않는다.
+        saveJSON(key, dayKey(now))
+      })
+      .catch(() => undefined)
+    return () => controller.abort()
+    // 화면을 열 때 한 번만 받는다. 그 뒤에 바뀐 할 일이나 설정으로 다시 받지 않는다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canTalk, character.id])
+
   const handleStart = useCallback(async () => {
     await sound.ensureStarted()
     if (state.status === 'idle' && state.phase === 'focus') {
-      say(pickLine(state.completedFocus === 0 ? character.lines.start : character.lines.resume))
+      const written = pickLine(state.completedFocus === 0 ? character.lines.start : character.lines.resume)
+      say(greeting.current ?? written)
+      greeting.current = null
     }
     timer.start()
   }, [sound, state.status, state.phase, state.completedFocus, say, character.lines, timer])
@@ -185,9 +228,10 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), 7000)
     api
-      .finishRemark(
+      .remark(
         character.id,
         {
+          kind: 'finish',
           today_minutes: Math.round(secondsOnDay(saved, now) / 60),
           goal_minutes: settings.dailyGoalMinutes,
           streak_days: streakDays(saved, now),

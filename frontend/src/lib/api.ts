@@ -185,10 +185,15 @@ export interface TalkRequest {
 }
 
 export interface DaySummary {
+  /** finish: 공부를 마칠 때의 인사, start: 하루의 첫 인사 */
+  kind: 'finish' | 'start'
   today_minutes: number
   goal_minutes: number
   streak_days: number
   done_tasks: string[]
+  /** 시작 인사에만 쓴다. */
+  yesterday_minutes?: number
+  pending_tasks?: string[]
 }
 
 export interface Me {
@@ -272,8 +277,8 @@ export const api = {
   /** 캐릭터에게 말을 건다. */
   talk: (id: string, body: TalkRequest) =>
     request<{ reply: string; left: number }>(`/api/characters/${id}/talk`, { method: 'POST', body: JSON.stringify(body) }),
-  /** 오늘 한 일에 맞춘 마무리 인사. 모델을 쓸 수 없으면 line이 null이다. */
-  finishRemark: (id: string, body: DaySummary, signal?: AbortSignal) =>
+  /** 하루의 첫 인사나 오늘 한 일에 맞춘 마무리 인사. 모델을 쓸 수 없으면 line이 null이다. */
+  remark: (id: string, body: DaySummary, signal?: AbortSignal) =>
     request<{ line: string | null }>(`/api/characters/${id}/remark`, {
       method: 'POST',
       body: JSON.stringify(body),
