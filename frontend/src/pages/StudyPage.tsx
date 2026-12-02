@@ -40,6 +40,7 @@ import { useTasks } from '../hooks/useTasks'
 import { api } from '../lib/api'
 import { DEMO_CHARACTER, goalLine, pickLine, unlockLine, type StudyCharacter } from '../lib/characters'
 import { josa } from '../lib/korean'
+import { talkPrompts } from '../lib/talkPrompts'
 import { restTipAt } from '../lib/restTips'
 import { hasVideo, newlyUnlocked, resolveTime, resolveWeather } from '../lib/room'
 import { addSession, dayKey, listSessions, secondsOnDay, streakDays, totalSeconds } from '../lib/sessions'
@@ -81,6 +82,8 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   const remarkRequest = useRef(0)
   // 미리 받아 둔 오늘의 첫 인사. 시작을 누를 때 한 번 쓴다.
   const greeting = useRef<string | null>(null)
+  // 말 걸기 단추를 누를 때마다 바꿔서 입력창으로 초점을 옮긴다.
+  const [talkFocus, setTalkFocus] = useState(0)
 
   const notify = useCallback(
     (title: string, body: string) => {
@@ -493,7 +496,19 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
         </div>
 
         <div className="study-bottom-left">
-          <DialogueBox name={character.name} message={talk.message} onOpenLog={() => setPanel('talk')} />
+          <DialogueBox
+            name={character.name}
+            message={talk.message}
+            onOpenLog={() => setPanel('talk')}
+            onReply={
+              canTalk
+                ? () => {
+                    setPanel('talk')
+                    setTalkFocus((count) => count + 1)
+                  }
+                : undefined
+            }
+          />
           {tasks.current ? (
             <div className="current-task">
               <span className="current-task-label">지금 하는 일</span>
@@ -552,7 +567,16 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
           entries={talk.entries}
           open={panel === 'talk'}
           onClear={talk.clear}
-          footer={canTalk ? <TalkInput name={character.name} onSend={sendTalk} /> : undefined}
+          footer={
+            canTalk ? (
+              <TalkInput
+                name={character.name}
+                onSend={sendTalk}
+                prompts={talkPrompts(isBreak ? 'break' : isRunning ? 'focus' : 'idle')}
+                focusToken={talkFocus}
+              />
+            ) : undefined
+          }
         />
       </Drawer>
 

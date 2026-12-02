@@ -11,6 +11,8 @@ export interface TalkEntry {
 
 /** 캐릭터마다 남겨 두는 말의 수. 넘으면 오래된 것부터 지운다. */
 export const TALK_LIMIT = 80
+/** 한 번에 걸 수 있는 말의 길이 */
+export const MAX_TALK_LENGTH = 200
 
 const key = (characterId: string) => `talk.${characterId}`
 
