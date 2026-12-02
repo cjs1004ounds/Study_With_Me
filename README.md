@@ -4,7 +4,7 @@
 
 스탠드 아래에서 작은 친구 **램플링**이 같이 공부해 주는 웹 공부방입니다. (Study With Me)
 
-좋아하는 캐릭터 이미지를 올리면 생김새와 색을 분석해서 램플링으로 만들고, 브라우저에서 직접 그린 공부방에 앉혀서 타이머, 배경 소리와 함께 보여 줍니다.
+기본 램플링 귤이는 브라우저에서 직접 그린 공부방에 앉아 있고, 좋아하는 캐릭터 그림을 올리면 그 캐릭터가 공부하는 모습을 반복 재생되는 영상으로 만들어 줍니다. 타이머, 배경 소리, 할 일 목록, 공부 기록이 함께 있습니다.
 
 ![공부 화면](docs/images/study.jpg)
 
@@ -24,20 +24,22 @@
 **공부 화면**
 - 포모도로 타이머 (25/5, 50/10, 15/3 또는 직접 설정), 정해 둔 횟수만큼 집중한 뒤 긴 휴식
 - 램플링이 말풍선으로 응원
-- 로파이, 빗소리, 모닥불, 연필 소리, 잔잔한 소음을 섞어 듣는 배경 소리
+- 로파이, 빗소리, 모닥불, 연필 소리, 잔잔한 소음을 섞어 듣는 배경 소리 (빗소리, 모닥불, 연필은 녹음, 나머지는 브라우저에서 합성)
 - 오늘 할 일 목록과 지금 하는 일 표시, 할 일을 끝내면 램플링이 칭찬
 - 하루 목표 시간과 연속 공부 일수
 - 전체화면, 화면 꺼짐 방지, 다른 창 위에 띄우는 작은 창 모드
 - 다른 탭을 보고 있을 때 구간 전환 알림, 키보드 단축키
 
 **램플링 만들기**
-- 이미지 업로드 → 분석 → 프로필 확인과 수정 → 피규어 후보 선택 → 영상 확인 → 완성
-- 단계마다 다시 만들기 가능, 진행 상황은 페이지를 닫아도 서버에서 계속 진행
-- 공부할 장소 선택 (내 방, 교실, 카페, 도서관)
+- 그림 업로드 → 분석 → 프로필 확인과 수정 → 그림 확인 → 영상 확인 → 완성
+- 캐릭터가 책상에 앉아 공부하는 그림 한 장을 올리면, 그 그림 그대로 공부하는 영상과 쉬는 영상을 만듦
+- 적어 준 설명에서 존댓말과 반말, 분위기(다정한, 밝은, 차분한, 무뚝뚝한)를 읽어서 응원하는 말투를 정함
+- 대사는 상황별로 직접 고칠 수 있고, 완성한 뒤에도 말투와 대사를 바꿀 수 있음
+- 진행 상황은 페이지를 닫아도 서버에서 계속 진행
 
 **로그인**
 - 카카오, 네이버, 이메일 로그인 (로그인하지 않으면 기본 램플링 귤이만 사용)
-- 램플링 만들기는 하루 2개, 램플링마다 다시 만들기 3번
+- 램플링 만들기는 하루 2개, 램플링마다 다시 만들기 3번, 영상은 모든 사용자를 합쳐 한 달에 정해 둔 횟수까지
 - 올린 원본 이미지는 비공개로 저장하고 본인에게만 보여 줌
 
 **공부 기록**
@@ -48,10 +50,19 @@
 | --- | --- | --- |
 | ![방 꾸미기](docs/images/decor.jpg) | ![공부 기록](docs/images/stats.jpg) | ![모바일 공부 화면](docs/images/study-mobile.jpg) |
 
-> 이미지 분석과 캐릭터 생성은 기본값으로 색 추출과 임시 캐릭터를 사용합니다.
-> 실제 피규어 이미지와 영상은 `ANALYZER=anthropic`, `GENERATOR=comfyui`로 바꾸면 만들어집니다.
-> `GENERATOR=fal`로 바꾸면 캐릭터가 책상에 앉아 있는 그림 한 장을 받아서 외부 API로 반복 재생되는 영상을 만듭니다. ([배포 가이드](docs/deploy.md#영상-생성-api-fal-연결))
-> 생성한 피규어는 배경을 지워서 공부방에 앉히고, 배경을 지우지 못하면 만든 영상을 대신 보여 줍니다. ([배포 가이드](docs/deploy.md#영상-생성-서버comfyui-연결))
+### 만드는 방식
+
+분석과 생성은 설정값으로 바꿀 수 있습니다. 운영 서버는 `ANALYZER=heuristic`, `GENERATOR=fal`로 돌아갑니다.
+
+| 설정 | 값 | 하는 일 |
+| --- | --- | --- |
+| `GENERATOR` | `fake` (기본값) | 외부 서비스 없이 임시 캐릭터를 만듭니다. 색만 바꾼 귤이가 나옵니다. 개발과 테스트용입니다. |
+| | `fal` | 캐릭터가 책상에 앉아 있는 가로 그림 한 장을 받아서 fal.ai로 5초짜리 영상 두 개(공부, 휴식)를 만듭니다. ([배포 가이드](docs/deploy.md#영상-생성-api-fal-연결)) |
+| | `comfyui` | 직접 띄운 ComfyUI 서버로 피규어 그림과 영상을 만듭니다. 워크플로 파일을 따로 준비해야 합니다. ([배포 가이드](docs/deploy.md#영상-생성-서버comfyui-연결)) |
+| `ANALYZER` | `heuristic` (기본값) | 그림에서 색을 뽑고, 적어 준 설명의 낱말을 보고 말투를 정합니다. |
+| | `anthropic` | Vision 모델로 그림과 설명을 함께 읽어서 프로필과 대사를 씁니다. API 키가 필요합니다. |
+
+`fal` 방식으로 만든 램플링은 영상이 화면 전체를 채웁니다. 시간대별 창밖, 날씨, 소품 같은 방 꾸미기는 직접 그린 방(귤이)에서만 보입니다.
 
 ## 기술 스택
 
@@ -60,9 +71,10 @@
 | 프론트엔드 | React, TypeScript, Vite |
 | 백엔드 | FastAPI, SQLAlchemy |
 | 데이터베이스 | PostgreSQL (로컬 개발은 SQLite) |
-| 파일 저장소 | MinIO (S3 호환) |
+| 파일 저장소 | AWS S3 (로컬 개발은 폴더에 저장) |
 | 작업 큐 | Redis, Celery |
-| 배포 | Docker Compose, nginx, gunicorn, Alembic |
+| 영상 생성 | fal.ai (MiniMax H3 Max) |
+| 배포 | k3s (EC2 한 대), Traefik, cert-manager, GitHub Actions, GHCR |
 
 ## 프로젝트 구조
 
@@ -75,7 +87,8 @@
 ├── frontend/                # React 웹 앱
 │   ├── nginx/               # 운영용 nginx 설정
 │   └── src/
-├── deploy/                  # 배포 환경별 추가 설정
+├── k8s/                     # 쿠버네티스 배포 설정 (지금 쓰는 운영 구성)
+├── deploy/                  # Docker Compose 배포용 추가 설정
 ├── docs/                    # 배포 가이드 등 문서
 ├── docker-compose.yml       # 로컬 개발용 전체 실행 구성
 ├── docker-compose.prod.yml  # 운영 배포 구성
@@ -114,6 +127,9 @@ http://localhost:5173 에서 확인할 수 있습니다.
 
 PostgreSQL, Redis, MinIO까지 한 번에 띄울 때 사용합니다.
 
+> 지금은 MinIO 이미지를 Docker Hub에서 받을 수 없어서 이 구성이 뜨지 않습니다. ([#55](https://github.com/cjs1004ounds/Study_With_Me/issues/55))
+> 고치기 전까지는 위의 백엔드, 프론트엔드 실행 방법을 써 주세요.
+
 ```bash
 cp .env.example .env
 docker compose up --build
@@ -127,19 +143,20 @@ docker compose up --build
 
 ## 배포
 
-서버 한 대에 올릴 때는 `docker-compose.prod.yml`을 사용합니다.
+운영 서버는 EC2 한 대에 k3s를 설치해서 돌립니다. `main`에 병합되면 GitHub Actions가 이미지를 만들어 GHCR에 올리고, 서버에서 `kubectl rollout restart`로 새 이미지를 받아 다시 띄웁니다.
 
-```bash
-cp .env.production.example .env.production   # 비밀번호와 주소 채우기
-make prod-up
+```
+브라우저 ─ Traefik (HTTPS, cert-manager) ─ web (nginx)
+                                        └─ api (FastAPI) ─ PostgreSQL, Redis
+                                           worker (Celery) ─ fal.ai, AWS S3
 ```
 
-자세한 내용은 [docs/deploy.md](docs/deploy.md)에 정리했습니다.
+1. [docs/aws-setup.md](docs/aws-setup.md): EC2, 보안 그룹, 고정 IP, 도메인, S3 버킷과 IAM 역할
+2. [k8s/README.md](k8s/README.md): k3s 설치, 인증서, 설정값, 배포, 새 버전 올리기
 
-쿠버네티스로 운영할 때는 EC2 한 대에 k3s를 설치하는 구성을 기준으로 합니다.
+쿠버네티스 없이 Docker Compose로 올리는 구성(`docker-compose.prod.yml`)도 있습니다. [docs/deploy.md](docs/deploy.md)에 정리했지만, MinIO 이미지 문제([#55](https://github.com/cjs1004ounds/Study_With_Me/issues/55))가 같이 걸려 있습니다.
 
-1. [docs/aws-setup.md](docs/aws-setup.md): EC2, 보안 그룹, 고정 IP, 도메인
-2. [k8s/README.md](k8s/README.md): k3s 설치, 인증서, 설정값, 배포
+API 키와 비밀번호는 저장소에 올리지 않습니다. 서버의 `k8s/overlays/k3s/app.env`, `datastore.env`에만 둡니다.
 
 ## 테스트
 
@@ -155,6 +172,10 @@ TEST_DATABASE_URL=postgresql+psycopg://user:pass@localhost:5432/test_db pytest
 ```
 
 `make test`, `make lint`로 한 번에 실행할 수도 있습니다.
+
+## 쓰고 있는 소리
+
+빗소리, 모닥불, 연필 소리는 Pixabay에서 받은 녹음을 다듬어서 씁니다. 출처와 다듬은 내용은 [frontend/src/assets/sounds/README.md](frontend/src/assets/sounds/README.md)에 있습니다.
 
 ## 작업 방식
 
