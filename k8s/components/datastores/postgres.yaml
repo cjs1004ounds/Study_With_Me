@@ -1,4 +1,4 @@
-# 로컬 클러스터 전용 PostgreSQL. 운영에서는 RDS 같은 관리형 DB를 쓴다.
+# 클러스터 안에서 돌리는 PostgreSQL. 데이터는 PersistentVolume에 남는다.
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:

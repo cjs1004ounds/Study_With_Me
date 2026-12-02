@@ -1,14 +1,12 @@
-# ingress-nginx 기준. 주소와 TLS 설정은 overlay에서 바꾼다.
+# 기본 Ingress. k3s에 들어 있는 Traefik 기준이다.
+# (ingress-nginx는 2026년 3월에 지원이 끝나서 쓰지 않는다)
+# 주소, TLS, 요청 수 제한은 overlay에서 붙인다.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: study-with-me
-  annotations:
-    # 캐릭터 이미지 업로드(최대 3장, 장당 10MB)
-    nginx.ingress.kubernetes.io/proxy-body-size: 32m
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
 spec:
-  ingressClassName: nginx
+  ingressClassName: traefik
   rules:
     - host: study.example.com
       http:

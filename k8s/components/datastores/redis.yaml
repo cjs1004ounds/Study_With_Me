@@ -1,4 +1,4 @@
-# 로컬 클러스터 전용 Redis. 운영에서는 ElastiCache 같은 관리형 서비스를 쓴다.
+# 생성 작업 큐로 쓰는 Redis
 apiVersion: apps/v1
 kind: Deployment
 metadata:

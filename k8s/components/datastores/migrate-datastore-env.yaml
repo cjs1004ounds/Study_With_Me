@@ -1,0 +1,11 @@
+# api가 뜨기 전에 실행하는 DB 마이그레이션도 같은 접속 정보를 쓴다.
+- op: add
+  path: /spec/template/spec/initContainers/0/envFrom/-
+  value:
+    secretRef:
+      name: datastore-secrets
+- op: add
+  path: /spec/template/spec/initContainers/0/env
+  value:
+    - name: DATABASE_URL
+      value: postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)
