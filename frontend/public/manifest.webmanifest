@@ -1,7 +1,7 @@
 {
-  "name": "Study With Me",
-  "short_name": "Study With Me",
-  "description": "내가 고른 캐릭터와 함께 공부하는 공부방",
+  "name": "Lampling",
+  "short_name": "Lampling",
+  "description": "스탠드 아래에서 램플링과 같이 공부해요",
   "lang": "ko",
   "start_url": "/",
   "display": "standalone",

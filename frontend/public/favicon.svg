@@ -1,5 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#6b9e78"/>
-  <path d="M14 20c6-3 12-3 18 1v26c-6-4-12-4-18-1z" fill="#fdf8f1"/>
-  <path d="M50 20c-6-3-12-3-18 1v26c6-4 12-4 18-1z" fill="#f1e6d6"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f3a5c"/>
+      <stop offset="1" stop-color="#232b45"/>
+    </linearGradient>
+    <linearGradient id="cone" x1="0.7" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#ffd98e" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#ffd98e" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="body" cx="0.35" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#ffc98c"/>
+      <stop offset="0.5" stop-color="#f5a04a"/>
+      <stop offset="1" stop-color="#d9792c"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <!-- 불빛 -->
+  <path d="M29.5 24 L46 20 L53 56 L9 56 Z" fill="url(#cone)"/>
+  <!-- 스탠드 -->
+  <path d="M51 54 V33 L42 21" stroke="#e9dcc4" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <rect x="44" y="53" width="14" height="4" rx="2" fill="#e9dcc4"/>
+  <path d="M34 12 L46 9 L46.5 20 L29 24.5 Z" fill="#f2e6cf"/>
+  <!-- 램플링 -->
+  <circle cx="24" cy="46" r="10" fill="url(#body)"/>
+  <path d="M24.5 36.5 q 5 -5 10 -2 q -4 4 -10 2 z" fill="#6fae66"/>
+  <circle cx="20.5" cy="46" r="1.6" fill="#33261f"/>
+  <circle cx="27.5" cy="46" r="1.6" fill="#33261f"/>
+  <!-- 책상 -->
+  <rect x="6" y="56" width="52" height="2.5" rx="1.25" fill="#e9dcc4" opacity="0.55"/>
 </svg>
