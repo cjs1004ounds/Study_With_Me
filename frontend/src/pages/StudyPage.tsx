@@ -12,7 +12,7 @@ import {
   PictureInPicture2,
   Settings2,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import Drawer from '../components/study/Drawer'
@@ -24,9 +24,11 @@ import SettingsPanel from '../components/study/SettingsPanel'
 import ShortcutHelp from '../components/study/ShortcutHelp'
 import SoundPanel from '../components/study/SoundPanel'
 import DialogueBox from '../components/study/DialogueBox'
+import TalkInput from '../components/study/TalkInput'
 import TalkPanel from '../components/study/TalkPanel'
 import TasksPanel from '../components/study/TasksPanel'
 import TimerCard from '../components/study/TimerCard'
+import { useAuth } from '../hooks/useAuth'
 import { usePersistentState } from '../hooks/usePersistentState'
 import { usePipWindow } from '../hooks/usePipWindow'
 import { useRoom } from '../hooks/useRoom'
@@ -35,6 +37,7 @@ import { useSoundEngine } from '../hooks/useSoundEngine'
 import { useStudyTimer } from '../hooks/useStudyTimer'
 import { useTalk } from '../hooks/useTalk'
 import { useTasks } from '../hooks/useTasks'
+import { api } from '../lib/api'
 import { DEMO_CHARACTER, pickLine, speaksPolitely, type StudyCharacter } from '../lib/characters'
 import { josa } from '../lib/korean'
 import { restTipAt } from '../lib/restTips'
@@ -68,6 +71,12 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
 
   const talk = useTalk(character.id)
   const { say } = talk
+  const auth = useAuth()
+  // 모델이 연결돼 있고 로그인했을 때만 쓸 수 있는 기능들
+  const assistant = Boolean(auth.me?.user && auth.me.usage?.assistant)
+  // 말 걸기와 마무리 인사는 서버에 있는 캐릭터만 된다. 기본 캐릭터는 브라우저에만 있다.
+  const canTalk = assistant && character.id !== DEMO_CHARACTER.id
+  const remarkRequest = useRef(0)
 
   const notify = useCallback(
     (title: string, body: string) => {
@@ -151,10 +160,45 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   const handleFinish = useCallback(() => {
     const event = timer.finish()
     if (event) recordFocus(event)
-    setFinishLine(pickLine(character.lines.finish))
+    const written = pickLine(character.lines.finish)
+    const request = (remarkRequest.current += 1)
+    const show = (line: string) => {
+      // 그사이에 다시 마치기를 눌렀으면 늦게 온 답은 버린다.
+      if (remarkRequest.current !== request) return
+      setFinishLine(line)
+      say(line, true)
+    }
     setFinishOpen(true)
     setPanel(null)
-  }, [timer, recordFocus, character.lines.finish])
+    if (!canTalk) {
+      show(written)
+      return
+    }
+
+    // 오늘 한 일에 맞춘 인사를 받아 본다. 늦거나 실패하면 미리 써 둔 대사를 쓴다.
+    setFinishLine('')
+    const saved = listSessions()
+    const now = new Date()
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort(), 7000)
+    api
+      .finishRemark(
+        character.id,
+        {
+          today_minutes: Math.round(secondsOnDay(saved, now) / 60),
+          goal_minutes: settings.dailyGoalMinutes,
+          streak_days: streakDays(saved, now),
+          done_tasks: tasks.tasks
+            .filter((task) => task.done)
+            .map((task) => task.text)
+            .slice(0, 8),
+        },
+        controller.signal,
+      )
+      .then((result) => show(result.line ?? written))
+      .catch(() => show(written))
+      .finally(() => window.clearTimeout(timeout))
+  }, [timer, recordFocus, character.id, character.lines.finish, canTalk, say, settings.dailyGoalMinutes, tasks.tasks])
 
   // 오늘 공부 시간: 저장된 기록 + 지금 진행 중인 집중 시간
   const today = new Date(timer.now)
@@ -188,6 +232,25 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
     },
     [tasks, say, character.lines.task_done],
   )
+
+  const sendTalk = useCallback(
+    async (text: string) => {
+      const history = talk.entries.slice(-8).map((entry) => ({ mine: entry.from === 'me', text: entry.text.slice(0, 300) }))
+      talk.addMine(text)
+      const result = await api.talk(character.id, {
+        message: text,
+        history,
+        phase: isBreak ? 'break' : isRunning ? 'focus' : 'idle',
+        today_minutes: Math.round(todaySeconds / 60),
+        current_task: tasks.current?.text ?? '',
+      })
+      // 기록을 보고 있을 때는 대화창을 따로 띄우지 않는다.
+      say(result.reply, panel === 'talk')
+    },
+    [talk, character.id, isBreak, isRunning, todaySeconds, tasks, say, panel],
+  )
+
+  const suggestSteps = useCallback(async (text: string) => (await api.splitTask(text)).steps, [])
 
   const togglePip = useCallback(() => {
     if (pip.pipWindow) pip.close()
@@ -423,11 +486,19 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
           onRemove={tasks.remove}
           onMove={tasks.move}
           onFocus={tasks.setCurrentId}
+          onSuggestSteps={assistant ? suggestSteps : undefined}
+          onSplit={tasks.split}
         />
       </Drawer>
 
       <Drawer title={`${josa(character.name, '과', '와')} 나눈 말`} open={panel === 'talk'} onClose={() => setPanel(null)}>
-        <TalkPanel name={character.name} entries={talk.entries} open={panel === 'talk'} onClear={talk.clear} />
+        <TalkPanel
+          name={character.name}
+          entries={talk.entries}
+          open={panel === 'talk'}
+          onClear={talk.clear}
+          footer={canTalk ? <TalkInput name={character.name} onSend={sendTalk} /> : undefined}
+        />
       </Drawer>
 
       <Drawer title="소리" open={panel === 'sound'} onClose={() => setPanel(null)}>

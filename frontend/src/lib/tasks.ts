@@ -28,6 +28,14 @@ export function toggleTask(tasks: Task[], id: string, today: Date): Task[] {
   )
 }
 
+/** 할 일 하나를 여러 개의 작은 할 일로 바꾼다. 원래 있던 자리에 순서대로 넣는다. */
+export function splitTask(tasks: Task[], id: string, texts: string[]): Task[] {
+  const index = tasks.findIndex((task) => task.id === id)
+  const steps = texts.filter((text) => text.trim()).map(createTask)
+  if (index < 0 || steps.length === 0) return tasks
+  return [...tasks.slice(0, index), ...steps, ...tasks.slice(index + 1)]
+}
+
 export function moveTask(tasks: Task[], id: string, direction: -1 | 1): Task[] {
   const index = tasks.findIndex((task) => task.id === id)
   const target = index + direction

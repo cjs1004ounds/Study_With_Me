@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 
-import { carryOver, createTask, moveTask, toggleTask, type Task } from '../lib/tasks'
+import { carryOver, createTask, moveTask, splitTask, toggleTask, type Task } from '../lib/tasks'
 import { usePersistentState } from './usePersistentState'
 
 const NONE = 'none'
@@ -44,9 +44,19 @@ export function useTasks() {
     [currentId, setTasks, setCurrentId],
   )
 
+  /** 할 일 하나를 작은 단계들로 바꾼다. */
+  const split = useCallback(
+    (id: string, texts: string[]) => {
+      setTasks((prev) => splitTask(prev, id, texts))
+      // 나눈 일이 지금 하는 일이었으면 첫 단계로 넘어가게 한다.
+      if (id === currentId) setCurrentId(null)
+    },
+    [currentId, setTasks, setCurrentId],
+  )
+
   const move = useCallback((id: string, direction: -1 | 1) => setTasks((prev) => moveTask(prev, id, direction)), [setTasks])
 
   const focus = useCallback((id: string | null) => setCurrentId(id ?? NONE), [setCurrentId])
 
-  return { tasks, current, currentId: current?.id ?? null, add, toggle, remove, move, setCurrentId: focus }
+  return { tasks, current, currentId: current?.id ?? null, add, toggle, remove, move, split, setCurrentId: focus }
 }

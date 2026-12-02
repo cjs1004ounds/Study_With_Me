@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -117,6 +117,46 @@ class LineSuggestion(BaseModel):
     lines: Lines
 
 
+class TalkTurnIn(BaseModel):
+    mine: bool
+    text: str = Field(min_length=1, max_length=300)
+
+
+class TalkRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=200)
+    # 앞서 주고받은 말. 최근 것 몇 개만 보낸다.
+    history: list[TalkTurnIn] = Field(default_factory=list, max_length=8)
+    phase: Literal["focus", "break", "idle"] = "idle"
+    today_minutes: int = Field(default=0, ge=0, le=1440)
+    current_task: str = Field(default="", max_length=120)
+
+
+class TalkReply(BaseModel):
+    reply: str
+    # 오늘 더 걸 수 있는 말의 수
+    left: int
+
+
+class RemarkRequest(BaseModel):
+    today_minutes: int = Field(default=0, ge=0, le=1440)
+    goal_minutes: int = Field(default=0, ge=0, le=1440)
+    streak_days: int = Field(default=0, ge=0, le=10000)
+    done_tasks: list[Annotated[str, Field(max_length=120)]] = Field(default_factory=list, max_length=8)
+
+
+class RemarkOut(BaseModel):
+    # 모델이 쓴 말. 쓸 수 없으면 null이고, 화면은 미리 써 둔 대사를 쓴다.
+    line: str | None
+
+
+class TaskSplitRequest(BaseModel):
+    text: str = Field(min_length=2, max_length=120)
+
+
+class TaskSplitOut(BaseModel):
+    steps: list[str]
+
+
 class RegenerateRequest(BaseModel):
     step: Literal["analyze", "figure", "loops"]
 
@@ -158,6 +198,8 @@ class UsageOut(BaseModel):
     source_kind: Literal["character", "scene", "stage"] = "character"
     # 이번 달에 더 만들 수 있는 영상 묶음 수. 제한이 없으면 null.
     videos_left: int | None = None
+    # 공부하는 동안 모델을 쓸 수 있는지 (말 걸기, 할 일 나누기, 마칠 때 한마디)
+    assistant: bool = False
 
 
 class MeOut(BaseModel):

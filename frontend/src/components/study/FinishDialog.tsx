@@ -3,6 +3,7 @@ import { formatDuration } from '../../lib/timer'
 interface Props {
   open: boolean
   characterName: string
+  /** 캐릭터의 마무리 인사. 비어 있으면 아직 쓰는 중이다. */
   line: string
   todaySeconds: number
   goalMinutes: number
@@ -31,7 +32,9 @@ export default function FinishDialog({
     <div className="dialog-backdrop" role="presentation">
       <div className="dialog" role="dialog" aria-modal="true" aria-labelledby="finish-title">
         <p className="dialog-eyebrow">{characterName}</p>
-        <h2 id="finish-title">{line}</h2>
+        <h2 id="finish-title" aria-busy={!line}>
+          {line || <span className="finish-thinking" role="img" aria-label="인사를 쓰는 중" />}
+        </h2>
 
         <dl className="finish-stats">
           <div>
