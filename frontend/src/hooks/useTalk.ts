@@ -16,11 +16,11 @@ export function useTalk(characterId: string) {
     saveTalk(characterId, entries)
   }, [characterId, entries])
 
-  /** 캐릭터가 말한다. */
-  const say = useCallback((text: string) => {
+  /** 캐릭터가 말한다. quiet이면 대화창은 띄우지 않고 기록에만 남긴다. */
+  const say = useCallback((text: string, quiet = false) => {
     const now = new Date()
     setEntries((prev) => appendTalk(prev, 'buddy', text, now))
-    setMessage({ id: now.getTime(), text })
+    if (!quiet) setMessage({ id: now.getTime(), text })
   }, [])
 
   /** 내가 한 말을 기록에 남긴다. */

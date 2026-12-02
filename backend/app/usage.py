@@ -14,6 +14,8 @@ CREATE = "create"
 REGENERATE = "regenerate"
 VIDEO = "video"
 LINES = "lines"
+TALK = "talk"
+ASSIST = "assist"
 
 
 def _today_start_utc() -> datetime:
@@ -53,19 +55,38 @@ def regenerations(db: Session, user: User, character_id: str) -> int:
     )
 
 
-def use_line_rewrite(db: Session, user: User, character_id: str) -> bool:
-    """모델로 대사를 다시 써도 되면 기록하고 True. 오늘 횟수를 다 썼으면 False."""
-    limit = get_settings().daily_line_rewrite_limit
-    used = db.scalar(
+def used_today(db: Session, user: User, kind: str) -> int:
+    return db.scalar(
         select(func.count())
         .select_from(UsageEvent)
-        .where(UsageEvent.user_id == user.id, UsageEvent.kind == LINES, UsageEvent.created_at >= _today_start_utc())
+        .where(UsageEvent.user_id == user.id, UsageEvent.kind == kind, UsageEvent.created_at >= _today_start_utc())
     )
-    if used >= limit:
+
+
+def use_daily(db: Session, user: User, kind: str, limit: int, character_id: str | None = None) -> bool:
+    """오늘 횟수가 남아 있으면 기록하고 True. 다 썼으면 False."""
+    if used_today(db, user, kind) >= limit:
         return False
-    db.add(UsageEvent(user_id=user.id, kind=LINES, character_id=character_id))
+    db.add(UsageEvent(user_id=user.id, kind=kind, character_id=character_id))
     db.commit()
     return True
+
+
+def use_line_rewrite(db: Session, user: User, character_id: str) -> bool:
+    """모델로 대사를 다시 써도 되면 기록하고 True. 오늘 횟수를 다 썼으면 False."""
+    return use_daily(db, user, LINES, get_settings().daily_line_rewrite_limit, character_id)
+
+
+def use_talk(db: Session, user: User, character_id: str) -> bool:
+    return use_daily(db, user, TALK, get_settings().daily_talk_limit, character_id)
+
+
+def talks_left(db: Session, user: User) -> int:
+    return max(0, get_settings().daily_talk_limit - used_today(db, user, TALK))
+
+
+def use_assist(db: Session, user: User, character_id: str | None = None) -> bool:
+    return use_daily(db, user, ASSIST, get_settings().daily_assist_limit, character_id)
 
 
 def next_reset_at() -> datetime:

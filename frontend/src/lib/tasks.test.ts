@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { carryOver, createTask, moveTask, toggleTask, type Task } from './tasks'
+import { carryOver, createTask, moveTask, splitTask, toggleTask, type Task } from './tasks'
 
 const today = new Date(2026, 11, 2, 10)
 
@@ -29,5 +29,20 @@ describe('tasks', () => {
     const tasks: Task[] = ['a', 'b', 'c'].map((id) => ({ id, text: id, done: false }))
     expect(moveTask(tasks, 'b', -1).map((task) => task.id)).toEqual(['b', 'a', 'c'])
     expect(moveTask(tasks, 'c', 1).map((task) => task.id)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('할 일 하나를 작은 단계들로 바꾸고 원래 자리에 순서대로 넣는다', () => {
+    const tasks = [createTask('영어'), createTask('수학 3단원'), createTask('과학')]
+    const split = splitTask(tasks, tasks[1].id, ['범위 확인하기', '  ', '예제 풀기'])
+
+    expect(split.map((task) => task.text)).toEqual(['영어', '범위 확인하기', '예제 풀기', '과학'])
+    expect(split.every((task) => !task.done)).toBe(true)
+  })
+
+  it('없는 할 일이거나 단계가 없으면 그대로 둔다', () => {
+    const tasks = [createTask('영어')]
+
+    expect(splitTask(tasks, 'nope', ['하나'])).toBe(tasks)
+    expect(splitTask(tasks, tasks[0].id, [' '])).toBe(tasks)
   })
 })

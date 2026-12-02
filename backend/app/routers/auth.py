@@ -21,6 +21,7 @@ from ..auth import (
 )
 from ..config import get_settings
 from ..deps import ClientId, CurrentUser, DbSession, RequiredUser, StorageDep
+from ..generators import factory
 from ..models import Character, StudySession, User
 from ..schemas import LoginIn, MeOut, ProviderOut, SignupIn, UsageOut, UserOut
 from ..usage import created_today, next_reset_at, videos_this_month
@@ -55,6 +56,7 @@ def _me(db: Session, user: User | None) -> MeOut:
             resets_at=next_reset_at(),
             source_kind=settings.source_kind,
             videos_left=_videos_left(db),
+            assistant=factory.has_buddy(),
         ),
     )
 

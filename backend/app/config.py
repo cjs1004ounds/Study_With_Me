@@ -96,6 +96,10 @@ class Settings(BaseSettings):
     monthly_video_limit: int = 10
     # 모델로 대사를 다시 쓰는 횟수 (사용자마다 하루). 넘으면 정해 둔 대사로 바꿔 준다.
     daily_line_rewrite_limit: int = 20
+    # 공부하는 동안 캐릭터에게 말을 거는 횟수 (사용자마다 하루)
+    daily_talk_limit: int = 40
+    # 할 일 나누기와 마칠 때 한마디를 모델에게 맡기는 횟수 (사용자마다 하루, 둘을 합쳐서)
+    daily_assist_limit: int = 30
 
     @property
     def paid_generation(self) -> bool:

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Crosshair, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Crosshair, ListTree, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 
 import { MAX_TASK_LENGTH, type Task } from '../../lib/tasks'
@@ -11,10 +11,42 @@ interface Props {
   onRemove: (id: string) => void
   onMove: (id: string, direction: -1 | 1) => void
   onFocus: (id: string | null) => void
+  /** 할 일을 작은 단계로 나눠 주는 기능. 쓸 수 없으면 주지 않는다. */
+  onSuggestSteps?: (text: string) => Promise<string[]>
+  onSplit?: (id: string, steps: string[]) => void
 }
 
-export default function TasksPanel({ tasks, currentId, onAdd, onToggle, onRemove, onMove, onFocus }: Props) {
+type Suggestion =
+  | { id: string; status: 'loading' }
+  | { id: string; status: 'ready'; steps: string[] }
+  | { id: string; status: 'error'; message: string }
+
+export default function TasksPanel({
+  tasks,
+  currentId,
+  onAdd,
+  onToggle,
+  onRemove,
+  onMove,
+  onFocus,
+  onSuggestSteps,
+  onSplit,
+}: Props) {
   const [text, setText] = useState('')
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null)
+  const canSplit = Boolean(onSuggestSteps && onSplit)
+
+  const suggest = async (id: string, taskText: string) => {
+    if (!onSuggestSteps) return
+    setSuggestion({ id, status: 'loading' })
+    try {
+      const steps = await onSuggestSteps(taskText)
+      setSuggestion((current) => (current?.id === id ? { id, status: 'ready', steps } : current))
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : '할 일을 나누지 못했어요. 잠시 후 다시 해 주세요.'
+      setSuggestion((current) => (current?.id === id ? { id, status: 'error', message } : current))
+    }
+  }
   const remaining = tasks.filter((task) => !task.done).length
 
   const submit = (event: FormEvent) => {
@@ -56,6 +88,18 @@ export default function TasksPanel({ tasks, currentId, onAdd, onToggle, onRemove
                   <span>{task.text}</span>
                 </label>
                 <div className="task-actions">
+                  {!task.done && canSplit && (
+                    <button
+                      type="button"
+                      className="task-action"
+                      onClick={() => void suggest(task.id, task.text)}
+                      disabled={suggestion?.id === task.id && suggestion.status === 'loading'}
+                      aria-label="작은 단계로 나누기"
+                      title="작은 단계로 나누기"
+                    >
+                      <ListTree size={15} />
+                    </button>
+                  )}
                   {!task.done && (
                     <button
                       type="button"
@@ -89,6 +133,41 @@ export default function TasksPanel({ tasks, currentId, onAdd, onToggle, onRemove
                     <Trash2 size={15} />
                   </button>
                 </div>
+                {suggestion?.id === task.id && (
+                  <div className="task-split">
+                    {suggestion.status === 'loading' && <p role="status">작은 단계로 나누고 있어요</p>}
+                    {suggestion.status === 'error' && <p role="alert">{suggestion.message}</p>}
+                    {suggestion.status === 'ready' && (
+                      <>
+                        <p>이렇게 나눠 볼까요?</p>
+                        <ol>
+                          {suggestion.steps.map((step) => (
+                            <li key={step}>{step}</li>
+                          ))}
+                        </ol>
+                      </>
+                    )}
+                    <div className="task-split-actions">
+                      {suggestion.status === 'ready' && (
+                        <button
+                          type="button"
+                          className="button-primary"
+                          onClick={() => {
+                            onSplit?.(task.id, suggestion.steps)
+                            setSuggestion(null)
+                          }}
+                        >
+                          이 단계들로 바꾸기
+                        </button>
+                      )}
+                      {suggestion.status !== 'loading' && (
+                        <button type="button" className="button-secondary" onClick={() => setSuggestion(null)}>
+                          {suggestion.status === 'ready' ? '그대로 두기' : '닫기'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

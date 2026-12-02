@@ -3,6 +3,7 @@ import logging
 from ..config import get_settings
 from .analyzers import AnthropicAnalyzer, HeuristicAnalyzer
 from .base import Analyzer, GenerationError, Generator
+from .buddy import GeminiBuddy
 from .gemini import GeminiAnalyzer, GeminiClient, GeminiLineWriter, GeminiPainter
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,17 @@ def get_line_writer() -> GeminiLineWriter | None:
     """자유롭게 적은 말투로 대사를 써 주는 모델. 쓸 수 없으면 None."""
     client = _gemini_client()
     return GeminiLineWriter(client) if client else None
+
+
+def get_buddy() -> GeminiBuddy | None:
+    """공부하는 동안 말을 받아 주고 할 일을 나눠 주는 모델. 쓸 수 없으면 None."""
+    client = _gemini_client()
+    return GeminiBuddy(client) if client else None
+
+
+def has_buddy() -> bool:
+    settings = get_settings()
+    return settings.analyzer == "gemini" and bool(settings.gemini_api_key)
 
 
 def get_generator() -> Generator:

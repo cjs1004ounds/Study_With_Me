@@ -171,6 +171,24 @@ export interface Usage {
   source_kind: 'character' | 'scene' | 'stage'
   /** 이번 달에 더 만들 수 있는 영상 수. 제한이 없으면 null */
   videos_left: number | null
+  /** 공부하는 동안 모델을 쓸 수 있는지 (말 걸기, 할 일 나누기, 마칠 때 한마디) */
+  assistant?: boolean
+}
+
+export interface TalkRequest {
+  message: string
+  /** 앞서 주고받은 말. 최근 것 몇 개만 보낸다. */
+  history: { mine: boolean; text: string }[]
+  phase: 'focus' | 'break' | 'idle'
+  today_minutes: number
+  current_task: string
+}
+
+export interface DaySummary {
+  today_minutes: number
+  goal_minutes: number
+  streak_days: number
+  done_tasks: string[]
 }
 
 export interface Me {
@@ -250,6 +268,20 @@ export const api = {
         client_ref: string | null
       }[]
     >(`/api/sessions?limit=${limit}`),
+
+  /** 캐릭터에게 말을 건다. */
+  talk: (id: string, body: TalkRequest) =>
+    request<{ reply: string; left: number }>(`/api/characters/${id}/talk`, { method: 'POST', body: JSON.stringify(body) }),
+  /** 오늘 한 일에 맞춘 마무리 인사. 모델을 쓸 수 없으면 line이 null이다. */
+  finishRemark: (id: string, body: DaySummary, signal?: AbortSignal) =>
+    request<{ line: string | null }>(`/api/characters/${id}/remark`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      signal,
+    }),
+  /** 할 일 하나를 작은 단계로 나눈다. */
+  splitTask: (text: string) =>
+    request<{ steps: string[] }>('/api/tasks/split', { method: 'POST', body: JSON.stringify({ text }) }),
 
   getStats: (days = 7) =>
     request<StatsResponse>(`/api/stats?days=${days}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),

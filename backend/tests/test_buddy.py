@@ -1,0 +1,279 @@
+"""공부하는 동안 모델을 쓰는 기능: 말 걸기, 마칠 때 한마디, 할 일 나누기"""
+
+import json
+
+import httpx
+import pytest
+
+from app.config import get_settings
+from app.generators import factory
+from app.generators.base import GenerationError
+from app.generators.buddy import (
+    DaySummary,
+    GeminiBuddy,
+    Moment,
+    TalkTurn,
+    clean_reply,
+    parse_steps_json,
+    persona,
+)
+from app.generators.gemini import GeminiClient
+from app.generators.profile import CharacterProfile, Lines
+
+PROFILE = CharacterProfile(
+    summary="노란 리본을 한 고양이",
+    personality_keywords=["장난기", "다정함"],
+    speech_style="말끝에 냥을 붙이는 반말",
+    lines=Lines(start=["시작하자냥."], rest=["좀 쉬자냥."], finish=["수고했다냥."]),
+)
+
+
+def answering(text: str, seen: list[dict]) -> GeminiClient:
+    """정해 둔 글을 돌려주고, 받은 요청을 seen에 남기는 클라이언트"""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": text}]}}]})
+
+    return GeminiClient("test-key", "gemini-test", transport=httpx.MockTransport(handler))
+
+
+def test_persona_carries_the_speech_and_sample_lines():
+    text = persona("나비", PROFILE)
+
+    assert '"나비"' in text
+    assert "말끝에 냥을 붙이는 반말" in text
+    assert "시작하자냥." in text
+
+
+def test_reply_sends_the_situation_and_the_talk_so_far():
+    seen: list[dict] = []
+    buddy = GeminiBuddy(answering("조금만 더 하면 된다냥.", seen))
+
+    reply = buddy.reply(
+        "나비",
+        PROFILE,
+        "졸려",
+        [TalkTurn(mine=True, text="안녕"), TalkTurn(mine=False, text="왔냥.")],
+        Moment(phase="focus", today_minutes=40, current_task="수학 3단원"),
+    )
+
+    assert reply == "조금만 더 하면 된다냥."
+    system = seen[0]["system_instruction"]["parts"][0]["text"]
+    request = seen[0]["contents"][0]["parts"][0]["text"]
+    assert "연인 역할을 하지 않는다" in system
+    assert "109" in system
+    assert "집중 시간" in request and "40분" in request and "수학 3단원" in request
+    assert "나: 안녕\n나비: 왔냥.\n나: 졸려" in request
+
+
+@pytest.mark.parametrize(
+    ("raw", "cleaned"),
+    [
+        ('  "잘했다냥."  ', "잘했다냥."),
+        ("나비: 잘했다냥.", "잘했다냥."),
+        ("잘했다냥.\n조금만\n더 하자냥.", "잘했다냥. 조금만 더 하자냥."),
+    ],
+)
+def test_reply_is_tidied_into_one_line(raw, cleaned):
+    assert clean_reply(raw, "나비") == cleaned
+
+
+def test_long_reply_is_cut_at_a_sentence_end():
+    reply = clean_reply("오늘도 열심히 했다냥. " * 20, "나비")
+
+    assert len(reply) <= 160
+    assert reply.endswith("냥.")
+
+
+def test_empty_reply_is_an_error():
+    with pytest.raises(GenerationError):
+        clean_reply('  ""  ', "나비")
+
+
+def test_finish_remark_only_gets_what_happened_today():
+    seen: list[dict] = []
+    buddy = GeminiBuddy(answering("수학 끝낸 거 멋지다냥.", seen))
+
+    line = buddy.finish_remark(
+        "나비", PROFILE, DaySummary(today_minutes=95, goal_minutes=120, streak_days=3, done_tasks=["수학 3단원"])
+    )
+
+    assert line == "수학 끝낸 거 멋지다냥."
+    request = seen[0]["contents"][0]["parts"][0]["text"]
+    assert "오늘 공부한 시간: 95분" in request
+    assert "아직 못 채움" in request
+    assert "연속으로 공부한 날: 3일" in request
+    assert "오늘 끝낸 일: 수학 3단원" in request
+
+
+def test_steps_are_read_and_tidied():
+    text = '```json\n{"steps": ["1. 범위 확인하기", "- 개념 읽기", "개념 읽기", "예제 3개 풀기"]}\n```'
+
+    assert parse_steps_json(text, "수학 3단원") == ["범위 확인하기", "개념 읽기", "예제 3개 풀기"]
+
+
+@pytest.mark.parametrize("text", ["나눌 수 없어요", '{"steps": []}', '{"steps": ["수학 3단원"]}', '{"steps": "x"}'])
+def test_unusable_steps_are_rejected(text):
+    with pytest.raises(GenerationError):
+        parse_steps_json(text, "수학 3단원")
+
+
+def test_steps_are_limited_to_five():
+    text = json.dumps({"steps": [f"단계 {i}" for i in range(9)]}, ensure_ascii=False)
+
+    assert len(parse_steps_json(text, "큰 일")) == 5
+
+
+class FakeBuddy:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+        self.calls: list[tuple] = []
+
+    def _maybe_fail(self):
+        if self.fail:
+            raise GenerationError("한도를 넘었어요.")
+
+    def reply(self, name, profile, message, history, moment):
+        self.calls.append(("reply", name, message, len(history), moment.phase))
+        self._maybe_fail()
+        return f"{message}라니, 힘내라냥."
+
+    def finish_remark(self, name, profile, day):
+        self.calls.append(("remark", name, day.today_minutes, tuple(day.done_tasks)))
+        self._maybe_fail()
+        return "오늘도 수고했다냥."
+
+    def split_task(self, text):
+        self.calls.append(("split", text))
+        self._maybe_fail()
+        return ["범위 확인하기", "개념 읽기"]
+
+
+@pytest.fixture
+def character_id(client, headers, png_bytes, logged_in):
+    files = [("images", ("a.png", png_bytes(color=(245, 160, 74)), "image/png"))]
+    data = {"name": "나비", "personality": "장난기 많음", "rights_confirmed": "true"}
+    return client.post("/api/characters", data=data, files=files, headers=headers).json()["id"]
+
+
+def test_talk_answers_in_character(client, headers, character_id, monkeypatch):
+    buddy = FakeBuddy()
+    monkeypatch.setattr(factory, "get_buddy", lambda: buddy)
+
+    response = client.post(
+        f"/api/characters/{character_id}/talk",
+        json={"message": " 졸려 ", "history": [{"mine": True, "text": "안녕"}], "phase": "focus", "today_minutes": 30},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["reply"] == "졸려라니, 힘내라냥."
+    assert body["left"] == get_settings().daily_talk_limit - 1
+    assert buddy.calls == [("reply", "나비", "졸려", 1, "focus")]
+
+
+def test_talk_needs_login(client, headers, character_id, monkeypatch):
+    monkeypatch.setattr(factory, "get_buddy", lambda: FakeBuddy())
+
+    client.post("/api/auth/logout", headers=headers)
+    response = client.post(f"/api/characters/{character_id}/talk", json={"message": "안녕"}, headers=headers)
+
+    assert response.status_code == 401
+
+
+def test_talk_is_unavailable_without_the_model(client, headers, character_id):
+    response = client.post(f"/api/characters/{character_id}/talk", json={"message": "안녕"}, headers=headers)
+
+    assert response.status_code == 503
+
+
+def test_talk_stops_at_the_daily_limit(client, headers, character_id, monkeypatch):
+    buddy = FakeBuddy()
+    monkeypatch.setattr(factory, "get_buddy", lambda: buddy)
+    monkeypatch.setattr(get_settings(), "daily_talk_limit", 2)
+
+    codes = [
+        client.post(f"/api/characters/{character_id}/talk", json={"message": "안녕"}, headers=headers).status_code
+        for _ in range(3)
+    ]
+
+    assert codes == [200, 200, 429]
+    assert len(buddy.calls) == 2
+
+
+def test_talk_reports_a_model_failure(client, headers, character_id, monkeypatch):
+    monkeypatch.setattr(factory, "get_buddy", lambda: FakeBuddy(fail=True))
+
+    response = client.post(f"/api/characters/{character_id}/talk", json={"message": "안녕"}, headers=headers)
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == "한도를 넘었어요."
+
+
+@pytest.mark.parametrize("payload", [{"message": ""}, {"message": "가" * 201}, {"message": "안녕", "phase": "sleep"}])
+def test_talk_rejects_bad_input(client, headers, character_id, monkeypatch, payload):
+    monkeypatch.setattr(factory, "get_buddy", lambda: FakeBuddy())
+
+    assert client.post(f"/api/characters/{character_id}/talk", json=payload, headers=headers).status_code == 422
+
+
+def test_remark_is_written_for_the_day(client, headers, character_id, monkeypatch):
+    buddy = FakeBuddy()
+    monkeypatch.setattr(factory, "get_buddy", lambda: buddy)
+
+    response = client.post(
+        f"/api/characters/{character_id}/remark",
+        json={"today_minutes": 50, "done_tasks": ["수학 3단원", "  "]},
+        headers=headers,
+    )
+
+    assert response.json() == {"line": "오늘도 수고했다냥."}
+    assert buddy.calls == [("remark", "나비", 50, ("수학 3단원",))]
+
+
+def test_remark_is_empty_when_the_model_cannot_be_used(client, headers, character_id, monkeypatch):
+    # 모델이 연결돼 있지 않을 때
+    assert client.post(f"/api/characters/{character_id}/remark", json={}, headers=headers).json() == {"line": None}
+
+    # 모델이 실패할 때
+    monkeypatch.setattr(factory, "get_buddy", lambda: FakeBuddy(fail=True))
+    assert client.post(f"/api/characters/{character_id}/remark", json={}, headers=headers).json() == {"line": None}
+
+    # 오늘 횟수를 다 썼을 때
+    buddy = FakeBuddy()
+    monkeypatch.setattr(factory, "get_buddy", lambda: buddy)
+    monkeypatch.setattr(get_settings(), "daily_assist_limit", 1)
+    assert client.post(f"/api/characters/{character_id}/remark", json={}, headers=headers).json() == {"line": None}
+    assert buddy.calls == []
+
+
+def test_split_returns_steps(client, headers, logged_in, monkeypatch):
+    buddy = FakeBuddy()
+    monkeypatch.setattr(factory, "get_buddy", lambda: buddy)
+
+    response = client.post("/api/tasks/split", json={"text": " 수학 3단원 "}, headers=headers)
+
+    assert response.json() == {"steps": ["범위 확인하기", "개념 읽기"]}
+    assert buddy.calls == [("split", "수학 3단원")]
+
+
+def test_split_errors_are_reported(client, headers, logged_in, monkeypatch):
+    assert client.post("/api/tasks/split", json={"text": "수학 3단원"}, headers=headers).status_code == 503
+
+    monkeypatch.setattr(factory, "get_buddy", lambda: FakeBuddy(fail=True))
+    assert client.post("/api/tasks/split", json={"text": "수학 3단원"}, headers=headers).status_code == 502
+
+    monkeypatch.setattr(factory, "get_buddy", lambda: FakeBuddy())
+    monkeypatch.setattr(get_settings(), "daily_assist_limit", 0)
+    assert client.post("/api/tasks/split", json={"text": "수학 3단원"}, headers=headers).status_code == 429
+
+
+def test_me_tells_whether_the_assistant_is_connected(client, headers, logged_in, monkeypatch):
+    assert client.get("/api/auth/me", headers=headers).json()["usage"]["assistant"] is False
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "analyzer", "gemini")
+    monkeypatch.setattr(settings, "gemini_api_key", "test-key")
+    assert client.get("/api/auth/me", headers=headers).json()["usage"]["assistant"] is True
