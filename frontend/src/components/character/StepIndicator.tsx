@@ -1,12 +1,13 @@
 import type { CharacterStatus, Job } from '../../lib/api'
+import type { CreationCopy } from '../../lib/creationCopy'
 
-const STEPS = [
+const stepsFor = (copy: CreationCopy) => [
   { id: 'analyze', label: '분석' },
   { id: 'profile', label: '프로필 확인' },
-  { id: 'figure', label: '피규어 선택' },
+  { id: 'figure', label: copy.pictureStep },
   { id: 'loops', label: '영상 확인' },
   { id: 'ready', label: '완성' },
-] as const
+]
 
 const STATUS_STEP: Record<CharacterStatus, number> = {
   draft: 0,
@@ -25,9 +26,10 @@ const JOB_STEP: Record<Job['step'], number> = { analyze: 0, figure: 2, loops: 3 
 interface Props {
   status: CharacterStatus
   jobs: Job[]
+  copy: CreationCopy
 }
 
-export default function StepIndicator({ status, jobs }: Props) {
+export default function StepIndicator({ status, jobs, copy }: Props) {
   let current = STATUS_STEP[status]
   if (status === 'failed') {
     const failed = [...jobs].reverse().find((job) => job.status === 'failed')
@@ -36,7 +38,7 @@ export default function StepIndicator({ status, jobs }: Props) {
 
   return (
     <ol className="steps" aria-label="만들기 단계">
-      {STEPS.map((step, index) => {
+      {stepsFor(copy).map((step, index) => {
         const state = index < current || status === 'ready' ? 'done' : index === current ? 'current' : 'todo'
         return (
           <li key={step.id} className={`step is-${state} ${status === 'failed' && index === current ? 'is-error' : ''}`}>

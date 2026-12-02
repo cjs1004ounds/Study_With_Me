@@ -602,6 +602,11 @@
   gap: 12px;
 }
 
+/* 그림이 한 장뿐이면 고르는 화면이 아니라 확인하는 화면이라 크게 보여 준다. */
+.figure-grid.is-single {
+  grid-template-columns: minmax(0, 560px);
+}
+
 .figure-option {
   position: relative;
   padding: 0;

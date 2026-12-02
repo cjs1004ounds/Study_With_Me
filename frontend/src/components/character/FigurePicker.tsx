@@ -2,26 +2,31 @@ import { Check } from 'lucide-react'
 import { useState } from 'react'
 
 import type { Asset } from '../../lib/api'
+import type { CreationCopy } from '../../lib/creationCopy'
 
 interface Props {
   figures: Asset[]
+  copy: CreationCopy['picture']
   pending: boolean
   onChoose: (assetId: string) => void
   onRegenerate: () => void
   onCancel?: () => void
 }
 
-export default function FigurePicker({ figures, pending, onChoose, onRegenerate, onCancel }: Props) {
-  const [picked, setPicked] = useState<string | null>(() => figures.find((figure) => figure.selected)?.id ?? null)
+export default function FigurePicker({ figures, copy, pending, onChoose, onRegenerate, onCancel }: Props) {
+  // 그림이 하나뿐이면 고를 것이 없으니 처음부터 골라 둔다.
+  const [picked, setPicked] = useState<string | null>(
+    () => figures.find((figure) => figure.selected)?.id ?? (figures.length === 1 ? figures[0].id : null),
+  )
 
   return (
     <div className="panel-card">
       <header className="panel-card-header">
-        <h2>마음에 드는 피규어를 골라 주세요</h2>
-        <p className="muted">고른 모습 그대로 공부하는 영상과 쉬는 영상을 만들어요.</p>
+        <h2>{copy.title}</h2>
+        <p className="muted">{copy.body}</p>
       </header>
 
-      <div className="figure-grid" role="radiogroup" aria-label="피규어 후보">
+      <div className={`figure-grid ${figures.length === 1 ? 'is-single' : ''}`} role="radiogroup" aria-label={copy.groupLabel}>
         {figures.map((figure, index) => (
           <button
             key={figure.id}
@@ -31,7 +36,7 @@ export default function FigurePicker({ figures, pending, onChoose, onRegenerate,
             className={`figure-option ${picked === figure.id ? 'is-active' : ''}`}
             onClick={() => setPicked(figure.id)}
           >
-            <img src={figure.url} alt={`피규어 후보 ${index + 1}`} />
+            <img src={figure.url} alt={copy.alt(index)} />
             {picked === figure.id && (
               <span className="figure-check">
                 <Check size={16} />
@@ -47,16 +52,18 @@ export default function FigurePicker({ figures, pending, onChoose, onRegenerate,
             취소
           </button>
         )}
-        <button type="button" className="button-secondary" disabled={pending} onClick={onRegenerate}>
-          후보 다시 만들기
-        </button>
+        {copy.regenerate && (
+          <button type="button" className="button-secondary" disabled={pending} onClick={onRegenerate}>
+            {copy.regenerate}
+          </button>
+        )}
         <button
           type="button"
           className="button-primary"
           disabled={pending || picked === null}
           onClick={() => picked && onChoose(picked)}
         >
-          이 모습으로 영상 만들기
+          {copy.confirm}
         </button>
       </div>
     </div>

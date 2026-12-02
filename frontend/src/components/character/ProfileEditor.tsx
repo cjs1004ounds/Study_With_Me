@@ -6,6 +6,7 @@ interface Props {
   name: string
   profile: CharacterProfile
   pending: boolean
+  confirmLabel: string
   onConfirm: (profile: CharacterProfile) => void
   onReanalyze: () => void
 }
@@ -25,7 +26,7 @@ const toList = (text: string) =>
     .filter(Boolean)
     .slice(0, 8)
 
-export default function ProfileEditor({ name, profile, pending, onConfirm, onReanalyze }: Props) {
+export default function ProfileEditor({ name, profile, pending, confirmLabel, onConfirm, onReanalyze }: Props) {
   const [summary, setSummary] = useState(profile.summary)
   const [keywords, setKeywords] = useState(profile.personality_keywords.join(', '))
   const [speechStyle, setSpeechStyle] = useState(profile.speech_style)
@@ -120,7 +121,7 @@ export default function ProfileEditor({ name, profile, pending, onConfirm, onRea
           다시 분석하기
         </button>
         <button type="button" className="button-primary" disabled={pending} onClick={confirm}>
-          이대로 피규어 만들기
+          {confirmLabel}
         </button>
       </div>
     </div>

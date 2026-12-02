@@ -196,29 +196,32 @@ export default function CreateCharacterPage() {
           </div>
         </fieldset>
 
-        <fieldset className="form-section">
-          <legend>공부할 장소</legend>
-          <div className="theme-grid" role="radiogroup">
-            {THEME_OPTIONS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={theme === option.id}
-                className={`theme-option ${theme === option.id ? 'is-active' : ''}`}
-                onClick={() => setTheme(option.id)}
-              >
-                <span className="theme-swatch" aria-hidden="true">
-                  {option.colors.map((color) => (
-                    <span key={color} style={{ background: color }} />
-                  ))}
-                </span>
-                <strong>{option.label}</strong>
-                <span>{option.hint}</span>
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        {/* 장면 방식은 올린 그림의 배경을 그대로 쓰므로 장소를 고르지 않는다. */}
+        {!scene && (
+          <fieldset className="form-section">
+            <legend>공부할 장소</legend>
+            <div className="theme-grid" role="radiogroup">
+              {THEME_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === option.id}
+                  className={`theme-option ${theme === option.id ? 'is-active' : ''}`}
+                  onClick={() => setTheme(option.id)}
+                >
+                  <span className="theme-swatch" aria-hidden="true">
+                    {option.colors.map((color) => (
+                      <span key={color} style={{ background: color }} />
+                    ))}
+                  </span>
+                  <strong>{option.label}</strong>
+                  <span>{option.hint}</span>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         <fieldset className="form-section rights">
           <label className="toggle-field">

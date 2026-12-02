@@ -58,16 +58,4 @@ export const THEME_OPTIONS = [
   { id: 'library', label: '도서관', hint: '책장이 가득한 조용한 곳', colors: ['#8a6a48', '#cec4b0', '#5b7db1'] },
 ] as const
 
-export const STATUS_LABEL: Record<CharacterDetail['status'], string> = {
-  draft: '준비 중',
-  analyzing: '분석 중',
-  review_profile: '프로필 확인 필요',
-  generating_figure: '피규어 만드는 중',
-  pick_figure: '피규어 선택 필요',
-  generating_loops: '영상 만드는 중',
-  review_loops: '미리보기 확인 필요',
-  ready: '완성',
-  failed: '다시 시도 필요',
-}
-
 export const BUSY_STATUSES: CharacterDetail['status'][] = ['analyzing', 'generating_figure', 'generating_loops']
