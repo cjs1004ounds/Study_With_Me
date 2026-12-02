@@ -10,8 +10,9 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from ..generators.profile import CharacterProfile
-from ..models import AssetType, Character, CharacterStatus, GenerationJob
+from ..models import AssetType, Character, CharacterStatus, GenerationJob, User
 from ..storage import Storage
+from ..usage import use_video
 from .queue import enqueue
 
 S = CharacterStatus
@@ -46,7 +47,9 @@ def _clear_outputs(db: Session, character: Character, step: str, storage: Storag
                 storage.delete(asset.storage_key)
 
 
-def start_step(db: Session, character: Character, step: str, storage: Storage) -> GenerationJob:
+def start_step(
+    db: Session, character: Character, step: str, storage: Storage, user: User | None = None
+) -> GenerationJob:
     if step not in ALLOWED_FROM:
         raise HTTPException(status_code=400, detail="알 수 없는 단계예요.")
     if character.status not in ALLOWED_FROM[step]:
@@ -55,6 +58,10 @@ def start_step(db: Session, character: Character, step: str, storage: Storage) -
         raise _conflict("먼저 피규어 이미지를 골라 주세요.")
     if step in ("figure", "loops") and not character.profile:
         raise _conflict("먼저 캐릭터 분석을 마쳐 주세요.")
+
+    # 영상을 만들 때마다 돈이 드는 생성기라면 이번 달 예산을 먼저 확인한다.
+    if step == "loops" and user is not None:
+        use_video(db, user, character.id)
 
     _clear_outputs(db, character, step, storage)
     job = GenerationJob(step=step)
@@ -93,9 +100,9 @@ def approve(db: Session, character: Character) -> None:
     db.commit()
 
 
-def retry(db: Session, character: Character, storage: Storage) -> GenerationJob:
+def retry(db: Session, character: Character, storage: Storage, user: User | None = None) -> GenerationJob:
     if character.status != S.FAILED:
         raise _conflict("실패한 작업만 다시 시도할 수 있어요.")
     failed = next((job for job in reversed(character.jobs) if job.status == "failed"), None)
     step = failed.step if failed else "analyze"
-    return start_step(db, character, step, storage)
+    return start_step(db, character, step, storage, user)

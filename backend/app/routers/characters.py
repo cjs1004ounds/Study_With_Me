@@ -7,7 +7,7 @@ from sqlalchemy import select
 from ..config import get_settings
 from ..deps import CurrentUser, DbSession, RequiredUser, StorageDep
 from ..generators.profile import CharacterProfile
-from ..images import InvalidImage, normalize_upload
+from ..images import InvalidImage, is_scene_shape, normalize_upload
 from ..models import Asset, AssetType, Character
 from ..pipeline import service
 from ..schemas import CharacterOut, CharacterSummary, CharacterUpdate, FigureSelect, RegenerateRequest
@@ -66,6 +66,13 @@ async def create_character(
             normalized.append(normalize_upload(raw, settings.max_upload_mb * 1024 * 1024))
         except InvalidImage as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    if settings.source_kind == "scene":
+        # 장면 그림을 그대로 영상으로 만드는 방식이라, 화면에 맞는 가로 그림 한 장만 받는다.
+        if len(normalized) != 1:
+            raise HTTPException(status_code=400, detail="장면 그림은 한 장만 올려 주세요.")
+        if not is_scene_shape(normalized[0].width, normalized[0].height):
+            raise HTTPException(status_code=400, detail="가로로 긴 그림을 올려 주세요. (예: 1280x704)")
 
     # 하루 생성 횟수를 넘으면 여기서 멈춘다. (이미지를 저장하기 전에 확인)
     use_creation(db, user)
@@ -175,7 +182,7 @@ def choose_figure(
     """피규어 후보 중 하나를 고르고 루프 영상을 만든다."""
     character = get_owned_character(db, character_id, user.owner_key)
     service.select_figure(db, character, payload.asset_id)
-    service.start_step(db, character, "loops", storage)
+    service.start_step(db, character, "loops", storage, user)
     return character_out(character, storage)
 
 
@@ -189,7 +196,7 @@ def regenerate(
 ):
     character = get_owned_character(db, character_id, user.owner_key)
     use_regeneration(db, user, character.id)
-    service.start_step(db, character, payload.step, storage)
+    service.start_step(db, character, payload.step, storage, user)
     return character_out(character, storage)
 
 
@@ -203,5 +210,5 @@ def approve(character_id: str, db: DbSession, user: RequiredUser, storage: Stora
 @router.post("/{character_id}/retry", response_model=CharacterOut)
 def retry(character_id: str, db: DbSession, user: RequiredUser, storage: StorageDep):
     character = get_owned_character(db, character_id, user.owner_key)
-    service.retry(db, character, storage)
+    service.retry(db, character, storage, user)
     return character_out(character, storage)

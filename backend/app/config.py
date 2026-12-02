@@ -48,8 +48,8 @@ class Settings(BaseSettings):
     anthropic_api_key: str | None = None
     anthropic_model: str = "claude-sonnet-5-5"
 
-    # 이미지, 영상 생성: fake(임시 장면) 또는 comfyui(GPU 데스크톱)
-    generator: Literal["fake", "comfyui"] = "fake"
+    # 이미지, 영상 생성: fake(임시 장면), comfyui(GPU 데스크톱), fal(올린 장면 그림을 외부 API로 영상화)
+    generator: Literal["fake", "comfyui", "fal"] = "fake"
     figure_candidates: int = 3
     fake_delay_sec: float = 2.0
     fake_width: int = 1280
@@ -59,6 +59,14 @@ class Settings(BaseSettings):
     comfyui_timeout_sec: int = 1800
     comfyui_figure_workflow: Path = BASE_DIR / "app" / "generators" / "workflows" / "figure.json"
     comfyui_loop_workflow: Path = BASE_DIR / "app" / "generators" / "workflows" / "loop.json"
+
+    # fal.ai 영상 생성. 요금은 영상 길이에 따라 나온다. (H3 Max 768P 기준 초당 0.08달러)
+    fal_api_key: str | None = None
+    fal_video_model: str = "minimax/h3-max/image-to-video"
+    fal_resolution: str = "768P"
+    fal_duration: float = 5
+    fal_prompt_expansion: Literal["disabled", "balanced", "quality"] = "balanced"
+    fal_timeout_sec: int = 900
 
     # 로그인
     # 로그인 후 돌아갈 웹 주소. 운영에서는 PUBLIC_BASE_URL과 같다.
@@ -74,6 +82,17 @@ class Settings(BaseSettings):
     # 비용이 드는 생성 작업 제한 (로그인한 사용자 기준)
     daily_character_limit: int = 2
     regenerate_limit: int = 3
+    # 돈이 드는 생성기(fal)를 쓸 때, 모든 사용자를 합쳐 한 달에 만들 수 있는 영상 묶음(공부+휴식) 수. 0이면 제한 없음.
+    monthly_video_limit: int = 10
+
+    @property
+    def paid_generation(self) -> bool:
+        return self.generator == "fal"
+
+    @property
+    def source_kind(self) -> Literal["character", "scene"]:
+        """올리는 그림의 종류. scene이면 캐릭터가 이미 책상에 앉아 있는 가로 그림 한 장을 받는다."""
+        return "scene" if self.generator == "fal" else "character"
 
     @property
     def cors_origin_list(self) -> list[str]:

@@ -155,6 +155,10 @@ export interface Usage {
   created_today: number
   regenerate_limit: number
   resets_at: string
+  /** scene이면 캐릭터가 책상에 앉아 있는 가로 그림 한 장을 받는다. */
+  source_kind: 'character' | 'scene'
+  /** 이번 달에 더 만들 수 있는 영상 수. 제한이 없으면 null */
+  videos_left: number | null
 }
 
 export interface Me {

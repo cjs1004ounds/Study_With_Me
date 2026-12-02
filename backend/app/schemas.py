@@ -141,6 +141,10 @@ class UsageOut(BaseModel):
     created_today: int
     regenerate_limit: int
     resets_at: datetime
+    # 올리는 그림의 종류. scene이면 캐릭터가 책상에 앉아 있는 가로 그림 한 장을 받는다.
+    source_kind: Literal["character", "scene"] = "character"
+    # 이번 달에 더 만들 수 있는 영상 묶음 수. 제한이 없으면 null.
+    videos_left: int | None = None
 
 
 class MeOut(BaseModel):
