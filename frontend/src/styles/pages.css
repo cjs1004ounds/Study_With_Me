@@ -1284,3 +1284,23 @@
     gap: 4px;
   }
 }
+
+/* 지난 일주일 돌아보기 */
+.week-review-note {
+  margin: 0;
+}
+
+.week-review-note blockquote {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 4px 16px 16px 16px;
+  background: var(--accent-soft);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.week-review-note figcaption {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}

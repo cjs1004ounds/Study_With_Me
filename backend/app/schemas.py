@@ -149,6 +149,18 @@ class RemarkOut(BaseModel):
     line: str | None
 
 
+class WeekReviewRequest(BaseModel):
+    # IANA 시간대 (예: Asia/Seoul). 날짜를 나누는 기준이다.
+    tz: str | None = Field(default=None, max_length=64)
+
+
+class WeekReviewOut(BaseModel):
+    # 모델이 쓴 글. 쓸 수 없거나 돌아볼 기록이 없으면 null.
+    text: str | None
+    # 누구의 말투로 썼는지
+    character_name: str | None = None
+
+
 class TaskSplitRequest(BaseModel):
     text: str = Field(min_length=2, max_length=120)
 

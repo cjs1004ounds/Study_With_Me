@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import WeekReview from '../components/stats/WeekReview'
 import { useApiStatus } from '../hooks/useApiStatus'
+import { useAuth } from '../hooks/useAuth'
 import { api } from '../lib/api'
 import { DEMO_CHARACTER } from '../lib/characters'
 import {
@@ -45,6 +47,9 @@ function heatLevel(seconds: number): number {
 
 export default function StatsPage() {
   const apiStatus = useApiStatus()
+  const auth = useAuth()
+  // 모델이 연결돼 있고 로그인했을 때만 돌아보기를 받을 수 있다.
+  const canReview = Boolean(auth.me?.user && auth.me.usage?.assistant)
   const [sessions, setSessions] = useState<StudySession[]>(() => listSessions())
   const [names, setNames] = useState<Record<string, string>>({ [DEMO_CHARACTER.id]: DEMO_CHARACTER.name })
   const [range, setRange] = useState<number>(7)
@@ -123,6 +128,8 @@ export default function StatsPage() {
           <dd>{durationText(totalSeconds(sessions))}</dd>
         </div>
       </dl>
+
+      {canReview && <WeekReview />}
 
       <section className="stat-panel">
         <header className="stat-panel-header">
