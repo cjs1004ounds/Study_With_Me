@@ -767,7 +767,7 @@ export default function LiveRoom(props: LiveRoomProps) {
   return (
     <div
       className={`room-viewport ${compact || still ? 'is-compact' : ''} ${still ? 'is-still' : ''}`}
-      role="img"
+      role="group"
       aria-label={label}
       style={{ '--lamp': lampStrength } as CSSProperties}
     >

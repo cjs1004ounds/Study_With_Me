@@ -269,7 +269,8 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
               <circle cx="18" cy="18" r="15" style={{ strokeDashoffset: 94.25 * (1 - goalRatio) }} />
             </svg>
             <span>
-              오늘 <strong>{todaySeconds < 60 ? '0분' : formatDuration(todaySeconds * 1000)}</strong>
+              <span className="goal-label">오늘 </span>
+              <strong>{todaySeconds < 60 ? '0분' : formatDuration(todaySeconds * 1000)}</strong>
               <em> / {formatDuration(goalSeconds * 1000)}</em>
             </span>
             {streak > 0 && <span className="streak">{streak}일째</span>}
