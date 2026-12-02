@@ -1,0 +1,145 @@
+# EC2 한 대에 k3s를 설치해서 운영하는 구성
+# DB, Redis, 저장소도 같은 서버 안에서 돌리고, HTTPS는 cert-manager가 Let's Encrypt로 발급한다.
+#
+# 처음 한 번:
+#   cp app.env.example app.env             # 로그인 키 등 채우기
+#   cp datastore.env.example datastore.env # 비밀번호 채우기 (openssl rand -hex 24)
+#   site.env 의 SITE_HOST를 내 도메인으로 바꾸기
+#   kubectl apply -k k8s/overlays/k3s
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: study-with-me
+
+resources:
+  - ../../base
+  - middlewares.yaml
+  - auth-ingress.yaml
+
+components:
+  - ../../components/datastores
+  - ../../components/network-policies
+
+# GitHub Actions가 main에 머지될 때마다 이 태그로 이미지를 올린다.
+images:
+  - name: study-with-me-api
+    newName: ghcr.io/cjs1004ounds/study-with-me-api
+    newTag: main
+  - name: study-with-me-web
+    newName: ghcr.io/cjs1004ounds/study-with-me-web
+    newTag: main
+
+configMapGenerator:
+  # 도메인은 site.env 한 곳에서만 바꾸면 아래 주소들과 Ingress에 모두 들어간다.
+  - name: site
+    envs:
+      - site.env
+    options:
+      disableNameSuffixHash: true
+  - name: app-config
+    behavior: merge
+    literals:
+      - PUBLIC_BASE_URL=https://SITE_HOST
+      - FRONTEND_URL=https://SITE_HOST
+      - CORS_ORIGINS=https://SITE_HOST
+      - S3_PUBLIC_URL=https://SITE_HOST/storage
+      - COOKIE_SECURE=true
+      - GUNICORN_WORKERS=2
+
+secretGenerator:
+  - name: app-secrets
+    envs:
+      - app.env
+  - name: datastore-secrets
+    envs:
+      - datastore.env
+
+replacements:
+  - source:
+      kind: ConfigMap
+      name: site
+      fieldPath: data.SITE_HOST
+    targets:
+      - select:
+          kind: Ingress
+        fieldPaths:
+          - spec.rules.0.host
+          - spec.tls.0.hosts.0
+        options:
+          create: true
+      - select:
+          kind: ConfigMap
+          name: app-config
+        fieldPaths:
+          - data.PUBLIC_BASE_URL
+          - data.FRONTEND_URL
+          - data.CORS_ORIGINS
+          - data.S3_PUBLIC_URL
+        options:
+          delimiter: /
+          index: 2
+
+patches:
+  # 서버 한 대라서 한 개씩 띄우고, 바쁠 때만 두 개까지 늘린다.
+  - target:
+      kind: Deployment
+      name: (api|web)
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target:
+      kind: HorizontalPodAutoscaler
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+      - op: replace
+        path: /spec/maxReplicas
+        value: 2
+  # 노드가 하나뿐이라 PodDisruptionBudget은 서버 점검만 막으므로 뺀다.
+  - target:
+      kind: PodDisruptionBudget
+    patch: |-
+      $patch: delete
+      apiVersion: policy/v1
+      kind: PodDisruptionBudget
+      metadata:
+        name: unused
+  # main 태그를 계속 덮어쓰므로 다시 시작할 때마다 새 이미지를 받는다.
+  - target:
+      kind: Deployment
+      name: (api|worker|web)
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Always
+  # 메인 Ingress: HTTPS 인증서 발급, http는 https로 보내기, 요청 수 제한
+  - target:
+      kind: Ingress
+      name: study-with-me
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          cert-manager.io/cluster-issuer: letsencrypt
+          traefik.ingress.kubernetes.io/router.middlewares: study-with-me-redirect-https@kubernetescrd,study-with-me-rate-limit@kubernetescrd
+      - op: add
+        path: /spec/tls
+        value:
+          - hosts:
+              - SITE_HOST
+            secretName: site-tls
+  - target:
+      kind: Ingress
+      name: storage
+    patch: |-
+      - op: add
+        path: /spec/tls
+        value:
+          - hosts:
+              - SITE_HOST
+            secretName: site-tls
+      - op: replace
+        path: /metadata/annotations/traefik.ingress.kubernetes.io~1router.middlewares
+        value: study-with-me-redirect-https@kubernetescrd,study-with-me-storage-path@kubernetescrd

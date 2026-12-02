@@ -43,3 +43,8 @@ backend/data/
 
 # 쿠버네티스 운영 비밀값
 k8s/overlays/*/secrets.env
+
+# 쿠버네티스 overlay의 비밀값 파일
+k8s/overlays/*/*.env
+!k8s/overlays/*/*.env.example
+!k8s/overlays/k3s/site.env

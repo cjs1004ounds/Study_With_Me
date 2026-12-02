@@ -1,4 +1,4 @@
-# 내 컴퓨터의 kind, minikube, k3d 같은 클러스터에서 전체를 띄우는 구성
+# 내 컴퓨터에서 k3d(Docker 안에서 도는 k3s)로 전체를 띄우는 구성
 # DB, Redis, 저장소까지 클러스터 안에서 함께 실행한다.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -7,9 +7,10 @@ namespace: study-with-me
 
 resources:
   - ../../base
-  - postgres.yaml
-  - redis.yaml
-  - minio.yaml
+
+components:
+  - ../../components/datastores
+  - ../../components/network-policies
 
 images:
   - name: study-with-me-api
@@ -23,19 +24,16 @@ configMapGenerator:
   - name: app-config
     behavior: merge
     literals:
-      - PUBLIC_BASE_URL=http://study.localhost
-      - CORS_ORIGINS=http://study.localhost
-      - S3_ENDPOINT_URL=http://minio:9000
-      - S3_PUBLIC_URL=http://minio.localhost/study-with-me
+      - PUBLIC_BASE_URL=http://study.localhost:8080
+      - FRONTEND_URL=http://study.localhost:8080
+      - CORS_ORIGINS=http://study.localhost:8080
+      - S3_PUBLIC_URL=http://study.localhost:8080/storage
       - GUNICORN_WORKERS=1
 
 # 로컬 전용 값이라 그대로 적어 둔다. 운영 값은 절대 여기에 넣지 않는다.
 secretGenerator:
   - name: app-secrets
     literals:
-      - DATABASE_URL=postgresql+psycopg://study:study@postgres:5432/study_with_me
-      - S3_ACCESS_KEY=minioadmin
-      - S3_SECRET_KEY=minioadmin
       - ANTHROPIC_API_KEY=
   - name: datastore-secrets
     literals:
@@ -56,14 +54,12 @@ patches:
         value: 1
   - target:
       kind: HorizontalPodAutoscaler
-      name: api
     patch: |-
       - op: replace
         path: /spec/minReplicas
         value: 1
   - target:
       kind: Ingress
-      name: study-with-me
     patch: |-
       - op: replace
         path: /spec/rules/0/host

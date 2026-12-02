@@ -26,7 +26,9 @@ configMapGenerator:
     behavior: merge
     literals:
       - PUBLIC_BASE_URL=https://study.example.com
+      - FRONTEND_URL=https://study.example.com
       - CORS_ORIGINS=https://study.example.com
+      - COOKIE_SECURE=true
       # 비워 두면 AWS S3를 쓴다.
       - S3_ENDPOINT_URL=
       - S3_PUBLIC_URL=https://cdn.study.example.com
