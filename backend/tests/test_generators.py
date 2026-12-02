@@ -78,3 +78,12 @@ def test_s3_storage_treats_empty_values_as_unset(monkeypatch):
     finally:
         get_settings.cache_clear()
         storage.get_storage.cache_clear()
+
+
+def test_color_name_reads_main_hue():
+    from app.generators.analyzers import color_name
+
+    assert color_name("#7cbf6e") == "초록빛"
+    assert color_name("#f5a04a") == "주황빛"
+    assert color_name("#8a5a3a") == "갈색"
+    assert color_name("#888888") == "회색"
