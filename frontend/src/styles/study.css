@@ -310,25 +310,24 @@
   height: 42px;
 }
 
-/* 말풍선 */
-.speech-slot {
-  position: absolute;
-  top: 16%;
-  left: 50%;
-  transform: translateX(-50%);
+/* 대화창 */
+.dialogue-slot {
+  width: 440px;
+  max-width: 100%;
   pointer-events: none;
 }
 
-.speech-bubble {
+.dialogue {
   position: relative;
-  width: max-content;
-  max-width: min(420px, 80vw);
-  padding: 12px 18px;
-  border-radius: 18px;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 20px 8px 10px 20px;
+  border-radius: 8px 20px 20px 20px;
+  border: 1px solid var(--glass-border);
   background: var(--glass-strong);
-  box-shadow: 0 8px 28px rgba(30, 22, 18, 0.18);
-  font-weight: 600;
-  text-align: center;
+  box-shadow: 0 10px 32px rgba(30, 22, 18, 0.22);
   opacity: 0;
   transform: translateY(8px);
   transition:
@@ -336,21 +335,199 @@
     transform 0.35s ease;
 }
 
-.speech-bubble::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -8px;
-  width: 16px;
-  height: 16px;
-  background: inherit;
-  transform: translateX(-50%) rotate(45deg);
-  border-radius: 3px;
-}
-
-.speech-bubble.is-visible {
+.dialogue.is-visible {
   opacity: 1;
   transform: none;
+  pointer-events: auto;
+}
+
+.dialogue-name {
+  position: absolute;
+  left: 14px;
+  top: -13px;
+  max-width: calc(100% - 28px);
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--accent-strong);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dialogue-text {
+  flex: 1;
+  min-height: 48px;
+  padding: 0 0 6px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dialogue-rest {
+  visibility: hidden;
+}
+
+/* 글자가 다 나오면 깜빡이는 작은 세모 */
+.dialogue-next {
+  display: inline-block;
+  margin-left: 8px;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 7px solid var(--accent-strong);
+  opacity: 0;
+}
+
+.dialogue-next.is-on {
+  animation: dialogue-next 1.2s ease-in-out infinite;
+}
+
+@keyframes dialogue-next {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(-2px);
+  }
+
+  50% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.dialogue-log {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.dialogue-handle {
+  display: none;
+  pointer-events: auto;
+}
+
+.dialogue-log:hover {
+  background: rgba(59, 47, 42, 0.08);
+  color: var(--text);
+}
+
+/* 넓은 화면에서는 책상 앞쪽 가운데에 둔다. 왼쪽의 할 일과 오른쪽의 타이머 사이가 비어 있을 때만. */
+@media (min-width: 1460px) {
+  .dialogue-slot {
+    position: fixed;
+    left: 50%;
+    bottom: 26px;
+    width: 500px;
+    transform: translateX(-50%);
+  }
+}
+
+/* 대화 기록 */
+.talk {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 100%;
+}
+
+.talk-empty {
+  margin: 32px 0;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.talk-days {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.talk-day-label {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.talk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.talk-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.talk-line p {
+  max-width: 82%;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 4px 14px 14px 14px;
+  background: rgba(59, 47, 42, 0.07);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.talk-line time {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.talk-line.is-me {
+  flex-direction: row-reverse;
+}
+
+.talk-line.is-me p {
+  border-radius: 14px 4px 14px 14px;
+  background: var(--accent-soft);
+}
+
+.talk-clear {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.talk-clear:hover {
+  background: rgba(59, 47, 42, 0.08);
+  color: var(--text);
 }
 
 .study-bottom-left {
@@ -866,8 +1043,31 @@
     display: none;
   }
 
-  .study-pip {
+  .study-pip,
+  .study-talk {
     display: none;
+  }
+
+  .dialogue-slot {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .dialogue {
+    flex: 1;
+  }
+
+  .dialogue-log {
+    display: none;
+  }
+
+  /* 대화창이 없을 때도 단추는 오른쪽 끝에 있게 한다. */
+  .dialogue-handle {
+    display: inline-flex;
+    flex: none;
+    margin-left: auto;
   }
 
   .study-bottom-left {
@@ -880,7 +1080,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .scene-layer.is-entering,
-  .speech-bubble,
+  .dialogue,
+  .dialogue-next.is-on,
   .drawer {
     animation: none;
     transition: none;

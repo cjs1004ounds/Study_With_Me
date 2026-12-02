@@ -12,6 +12,7 @@ export default function ShortcutHelp({ open, pipSupported, onClose }: Props) {
   const shortcuts = [
     ['Space', '시작 / 일시정지'],
     ['T', '할 일 열기'],
+    ['L', '대화 기록'],
     ['S', '소리 열기'],
     ['D', '방 꾸미기'],
     ['F', '전체화면'],
