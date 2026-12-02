@@ -1,0 +1,148 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# 같은 브랜치에 새 커밋이 오면 이전 실행은 멈춘다.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: 백엔드 테스트
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: ffmpeg 설치
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: 의존성 설치
+        run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: 린트
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: 마이그레이션 확인 (PostgreSQL)
+        env:
+          DATABASE_URL: postgresql+psycopg://test:test@localhost:5432/test
+        run: |
+          alembic upgrade head
+          alembic check
+          alembic downgrade base
+      - name: 테스트 (SQLite)
+        run: pytest -q
+      - name: 테스트 (PostgreSQL)
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://test:test@localhost:5432/test
+        run: pytest -q
+
+  frontend:
+    name: 프론트엔드 테스트
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  manifests:
+    name: 쿠버네티스 설정 검사
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: kubeconform 설치
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          sudo mv kubeconform /usr/local/bin/
+      - name: overlay 만들기
+        run: |
+          # 비밀값 파일은 예시 파일로 대신한다.
+          for example in k8s/overlays/*/*.env.example; do cp "$example" "${example%.example}"; done
+          mkdir -p out
+          for overlay in local k3s prod; do kubectl kustomize "k8s/overlays/$overlay" > "out/$overlay.yaml"; done
+      - name: 검사
+        run: |
+          kubeconform -summary -strict -kubernetes-version 1.33.0 \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            out/*.yaml k8s/cluster/*.yaml
+
+  images:
+    name: 이미지 올리기
+    # 테스트를 모두 통과하고 main에 머지됐을 때만 올린다.
+    needs: [backend, frontend, manifests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - name: api
+            context: backend
+            target: ""
+          - name: web
+            context: frontend
+            target: prod
+    steps:
+      - uses: actions/checkout@v6
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/study-with-me-${{ matrix.name }}
+          tags: |
+            type=raw,value=main
+            type=sha,format=short
+      - uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          target: ${{ matrix.target }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
