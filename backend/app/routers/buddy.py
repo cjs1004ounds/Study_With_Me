@@ -72,8 +72,8 @@ def talk(character_id: str, payload: TalkRequest, db: DbSession, user: RequiredU
 
 
 @router.post("/characters/{character_id}/remark", response_model=RemarkOut)
-def finish_remark(character_id: str, payload: RemarkRequest, db: DbSession, user: RequiredUser):
-    """오늘 한 일에 맞춘 마무리 인사를 돌려준다.
+def remark(character_id: str, payload: RemarkRequest, db: DbSession, user: RequiredUser):
+    """하루의 첫 인사나, 오늘 한 일에 맞춘 마무리 인사를 돌려준다.
 
     모델을 쓸 수 없거나 실패하거나 오늘 횟수를 다 썼으면 line이 null이고, 화면은 미리 써 둔 대사를 쓴다.
     """
@@ -87,11 +87,14 @@ def finish_remark(character_id: str, payload: RemarkRequest, db: DbSession, user
         goal_minutes=payload.goal_minutes,
         streak_days=payload.streak_days,
         done_tasks=[task.strip() for task in payload.done_tasks if task.strip()],
+        yesterday_minutes=payload.yesterday_minutes,
+        pending_tasks=[task.strip() for task in payload.pending_tasks if task.strip()],
     )
+    write = buddy.start_greeting if payload.kind == "start" else buddy.finish_remark
     try:
-        return RemarkOut(line=buddy.finish_remark(character.name, _profile(character), day))
+        return RemarkOut(line=write(character.name, _profile(character), day))
     except GenerationError as exc:
-        logger.warning("finish remark failed, using the written lines: %s", exc)
+        logger.warning("%s remark failed, using the written lines: %s", payload.kind, exc)
         return RemarkOut(line=None)
 
 

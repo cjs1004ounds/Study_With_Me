@@ -102,7 +102,7 @@ class Settings(BaseSettings):
     daily_line_rewrite_limit: int = 20
     # 공부하는 동안 캐릭터에게 말을 거는 횟수 (사용자마다 하루)
     daily_talk_limit: int = 40
-    # 할 일 나누기, 마칠 때 한마디, 지난 일주일 돌아보기를 모델에게 맡기는 횟수 (사용자마다 하루, 합쳐서)
+    # 할 일 나누기, 첫 인사, 마칠 때 한마디, 지난 일주일 돌아보기를 모델에게 맡기는 횟수 (사용자마다 하루, 합쳐서)
     daily_assist_limit: int = 30
 
     @property
