@@ -1,0 +1,70 @@
+# 내 컴퓨터의 kind, minikube, k3d 같은 클러스터에서 전체를 띄우는 구성
+# DB, Redis, 저장소까지 클러스터 안에서 함께 실행한다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: study-with-me
+
+resources:
+  - ../../base
+  - postgres.yaml
+  - redis.yaml
+  - minio.yaml
+
+images:
+  - name: study-with-me-api
+    newName: study-with-me-api
+    newTag: dev
+  - name: study-with-me-web
+    newName: study-with-me-web
+    newTag: dev
+
+configMapGenerator:
+  - name: app-config
+    behavior: merge
+    literals:
+      - PUBLIC_BASE_URL=http://study.localhost
+      - CORS_ORIGINS=http://study.localhost
+      - S3_ENDPOINT_URL=http://minio:9000
+      - S3_PUBLIC_URL=http://minio.localhost/study-with-me
+      - GUNICORN_WORKERS=1
+
+# 로컬 전용 값이라 그대로 적어 둔다. 운영 값은 절대 여기에 넣지 않는다.
+secretGenerator:
+  - name: app-secrets
+    literals:
+      - DATABASE_URL=postgresql+psycopg://study:study@postgres:5432/study_with_me
+      - S3_ACCESS_KEY=minioadmin
+      - S3_SECRET_KEY=minioadmin
+      - ANTHROPIC_API_KEY=
+  - name: datastore-secrets
+    literals:
+      - POSTGRES_USER=study
+      - POSTGRES_PASSWORD=study
+      - POSTGRES_DB=study_with_me
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+
+patches:
+  # 로컬에서는 한 개씩만 띄운다.
+  - target:
+      kind: Deployment
+      name: (api|web)
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: api
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+  - target:
+      kind: Ingress
+      name: study-with-me
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: study.localhost

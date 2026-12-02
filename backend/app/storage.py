@@ -97,12 +97,13 @@ class S3Storage:
 def get_storage() -> Storage:
     settings = get_settings()
     if settings.storage_backend == "s3":
+        # 환경 변수를 빈 값으로 둔 경우(AWS S3, IAM 역할 사용)는 지정하지 않은 것으로 본다.
         return S3Storage(
             bucket=settings.s3_bucket,
-            endpoint_url=settings.s3_endpoint_url,
-            public_url=settings.s3_public_url,
-            access_key=settings.s3_access_key,
-            secret_key=settings.s3_secret_key,
+            endpoint_url=settings.s3_endpoint_url or None,
+            public_url=settings.s3_public_url or None,
+            access_key=settings.s3_access_key or None,
+            secret_key=settings.s3_secret_key or None,
             region=settings.s3_region,
         )
     return LocalStorage(settings.local_storage_dir, settings.public_base_url)

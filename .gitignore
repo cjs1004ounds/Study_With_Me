@@ -40,3 +40,6 @@ backend/data/
 *.webm
 !frontend/public/placeholder/*.mp4
 !frontend/public/placeholder/*.webm
+
+# 쿠버네티스 운영 비밀값
+k8s/overlays/*/secrets.env

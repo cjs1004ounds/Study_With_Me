@@ -1,0 +1,30 @@
+# ingress-nginx 기준. 주소와 TLS 설정은 overlay에서 바꾼다.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: study-with-me
+  annotations:
+    # 캐릭터 이미지 업로드(최대 3장, 장당 10MB)
+    nginx.ingress.kubernetes.io/proxy-body-size: 32m
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: study.example.com
+      http:
+        paths:
+          # API는 web을 거치지 않고 바로 보낸다.
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  name: http

@@ -1,0 +1,56 @@
+# 운영 클러스터(EKS 등) 구성
+# DB, Redis, 파일 저장소는 클러스터 밖의 관리형 서비스(RDS, ElastiCache, S3)를 쓴다.
+#
+# 배포 전에:
+#   cp secrets.env.example secrets.env   # 값 채우기 (깃에 올리지 않음)
+#   kubectl apply -k k8s/overlays/prod
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: study-with-me
+
+resources:
+  - ../../base
+
+# CI에서 `kustomize edit set image`로 태그를 바꿔 배포한다.
+images:
+  - name: study-with-me-api
+    newName: ghcr.io/cjs1004ounds/study-with-me-api
+    newTag: "0.1.0"
+  - name: study-with-me-web
+    newName: ghcr.io/cjs1004ounds/study-with-me-web
+    newTag: "0.1.0"
+
+configMapGenerator:
+  - name: app-config
+    behavior: merge
+    literals:
+      - PUBLIC_BASE_URL=https://study.example.com
+      - CORS_ORIGINS=https://study.example.com
+      # 비워 두면 AWS S3를 쓴다.
+      - S3_ENDPOINT_URL=
+      - S3_PUBLIC_URL=https://cdn.study.example.com
+      - CELERY_BROKER_URL=redis://study-with-me.xxxxxx.apn2.cache.amazonaws.com:6379/0
+
+secretGenerator:
+  - name: app-secrets
+    envs:
+      - secrets.env
+
+patches:
+  - target:
+      kind: Ingress
+      name: study-with-me
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: study.example.com
+      - op: add
+        path: /spec/tls
+        value:
+          - hosts:
+              - study.example.com
+            secretName: study-with-me-tls
+      - op: add
+        path: /metadata/annotations/cert-manager.io~1cluster-issuer
+        value: letsencrypt
