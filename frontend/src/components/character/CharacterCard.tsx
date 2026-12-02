@@ -2,6 +2,8 @@ import { Settings2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import type { CharacterStatus } from '../../lib/api'
+import type { RoomLook } from '../../lib/buddy'
+import RoomThumb from '../room/RoomThumb'
 import { BUSY_STATUSES, STATUS_LABEL } from '../../lib/characterAssets'
 
 interface Props {
@@ -11,9 +13,11 @@ interface Props {
   image?: string
   caption?: string
   status: CharacterStatus
+  /** 방 장면에 앉힐 수 있는 캐릭터면 방 그림으로 보여 준다. */
+  look?: RoomLook
 }
 
-export default function CharacterCard({ to, manageTo, name, image, caption, status }: Props) {
+export default function CharacterCard({ to, manageTo, name, image, caption, status, look }: Props) {
   const ready = status === 'ready'
   const busy = BUSY_STATUSES.includes(status)
 
@@ -21,7 +25,13 @@ export default function CharacterCard({ to, manageTo, name, image, caption, stat
     <article className="character-card">
       <Link to={to} className="character-card-link">
         <div className={`character-card-media ${ready ? '' : 'is-source'}`}>
-          {image ? <img src={image} alt="" loading="lazy" /> : <div className="character-card-empty" />}
+          {ready && look ? (
+            <RoomThumb look={look} name={name} />
+          ) : image ? (
+            <img src={image} alt="" loading="lazy" />
+          ) : (
+            <div className="character-card-empty" />
+          )}
           {!ready && (
             <span className={`status-badge ${busy ? 'is-busy' : ''} ${status === 'failed' ? 'is-error' : ''}`}>
               {STATUS_LABEL[status]}
