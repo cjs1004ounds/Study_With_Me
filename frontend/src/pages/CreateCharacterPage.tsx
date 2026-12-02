@@ -71,18 +71,18 @@ export default function CreateCharacterPage() {
   return (
     <section className="page create">
       <Link to="/" className="back-link">
-        내 캐릭터로 돌아가기
+        내 램플링으로 돌아가기
       </Link>
-      <h1>새 캐릭터 만들기</h1>
+      <h1>새 램플링 만들기</h1>
       <p className="muted">
-        캐릭터 이미지를 올리면 생김새를 분석해서 책상 앞에서 같이 공부하는 피규어 캐릭터로 만들어 드려요.
+        좋아하는 캐릭터 이미지를 올리면 생김새를 분석해서, 스탠드 아래에서 같이 공부하는 램플링으로 만들어 드려요.
       </p>
 
       {me?.usage && (
         <p className={`notice ${remaining === 0 ? 'is-error' : ''}`}>
           {remaining > 0
-            ? `오늘 ${remaining}개 더 만들 수 있어요. 캐릭터마다 다시 만들기는 ${me.usage.regenerate_limit}번까지 할 수 있어요.`
-            : `오늘은 캐릭터를 ${me.usage.daily_character_limit}개 다 만들었어요. 내일 다시 만들 수 있어요.`}
+            ? `오늘 ${remaining}개 더 만들 수 있어요. 램플링마다 다시 만들기는 ${me.usage.regenerate_limit}번까지 할 수 있어요.`
+            : `오늘은 램플링을 ${me.usage.daily_character_limit}개 다 만들었어요. 내일 다시 만들 수 있어요.`}
         </p>
       )}
 
@@ -159,7 +159,7 @@ export default function CreateCharacterPage() {
             maxLength={500}
             value={personality}
             onChange={(event) => setPersonality(event.target.value)}
-            placeholder="캐릭터가 어떤 말투로 응원해 주면 좋을지 적어 주세요."
+            placeholder="램플링이 어떤 말투로 응원해 주면 좋을지 적어 주세요."
           />
           <div className="chip-row">
             {PERSONALITY_EXAMPLES.map((example) => (
@@ -213,7 +213,7 @@ export default function CreateCharacterPage() {
 
         <div className="form-actions">
           <button type="submit" className="button-primary" disabled={!canSubmit}>
-            {submitting ? '업로드하는 중' : '캐릭터 만들기 시작'}
+            {submitting ? '업로드하는 중' : '램플링 만들기 시작'}
           </button>
         </div>
       </form>

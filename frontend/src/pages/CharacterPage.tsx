@@ -73,7 +73,7 @@ export default function CharacterPage() {
     })
 
   const remove = async () => {
-    if (!window.confirm('이 캐릭터를 삭제할까요? 만든 이미지와 영상도 함께 지워져요.')) return
+    if (!window.confirm('이 램플링을 삭제할까요? 만든 이미지와 영상도 함께 지워져요.')) return
     try {
       await api.deleteCharacter(characterId)
       navigate('/')
@@ -87,7 +87,7 @@ export default function CharacterPage() {
       <section className="page">
         {error ? <p className="notice is-error">{error}</p> : <p className="muted">불러오는 중이에요.</p>}
         <Link to="/" className="back-link">
-          내 캐릭터로 돌아가기
+          내 램플링으로 돌아가기
         </Link>
       </section>
     )
@@ -99,7 +99,7 @@ export default function CharacterPage() {
   return (
     <section className="page character-page">
       <Link to="/" className="back-link">
-        내 캐릭터로 돌아가기
+        내 램플링으로 돌아가기
       </Link>
 
       <header className="character-header">

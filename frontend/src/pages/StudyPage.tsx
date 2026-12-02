@@ -192,12 +192,12 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
 
   // 탭 제목에 남은 시간을 보여 준다.
   useEffect(() => {
-    const base = 'Study With Me'
+    const base = 'Lampling'
     document.title = state.status === 'idle' ? base : `${formatClock(timer.remainingMs)} ${PHASE_LABEL[state.phase]} | ${base}`
   }, [timer.remainingMs, state.status, state.phase])
 
   useEffect(() => () => {
-    document.title = 'Study With Me'
+    document.title = 'Lampling'
   }, [])
 
   const togglePanel = useCallback(

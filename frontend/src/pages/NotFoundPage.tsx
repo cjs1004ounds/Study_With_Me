@@ -8,7 +8,7 @@ export default function NotFoundPage() {
       <p className="muted">주소가 바뀌었거나 지워진 페이지예요.</p>
       <div className="not-found-actions">
         <Link to="/" className="button-secondary">
-          내 캐릭터로
+          내 램플링으로
         </Link>
         <Link to="/study" className="button-primary">
           바로 공부하기

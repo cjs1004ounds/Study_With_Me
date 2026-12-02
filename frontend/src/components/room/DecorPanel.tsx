@@ -30,7 +30,7 @@ export default function DecorPanel({ room, totalSeconds, canUseRoom, canUseVideo
     return (
       <div className="settings-panel">
         <p className="decor-empty">
-          이 캐릭터는 만든 영상으로만 볼 수 있어요. 배경을 지운 캐릭터 이미지가 있어야 방을 꾸밀 수 있어요.
+          이 램플링은 만든 영상으로만 볼 수 있어요. 배경을 지운 이미지가 있어야 방을 꾸밀 수 있어요.
         </p>
       </div>
     )

@@ -71,7 +71,7 @@ export default function HomePage() {
 
       {apiStatus === 'offline' && (
         <p className="notice">
-          서버에 연결되지 않아 기본 캐릭터만 사용할 수 있어요. 공부 기록은 이 브라우저에 저장되고, 서버가 연결되면
+          서버에 연결되지 않아 기본 램플링만 쓸 수 있어요. 공부 기록은 이 브라우저에 저장되고, 서버가 연결되면
           자동으로 올라갑니다.
         </p>
       )}
@@ -83,7 +83,7 @@ export default function HomePage() {
           name={DEMO_CHARACTER.name}
           image={DEMO_CHARACTER.poster}
           look={DEMO_CHARACTER.look}
-          caption="기본 캐릭터"
+          caption="기본 램플링"
           status="ready"
         />
         {(user ? characters : []).map((character) => (
@@ -103,7 +103,7 @@ export default function HomePage() {
               <span className="character-card-plus">
                 <Plus size={28} />
               </span>
-              <strong>새 캐릭터 만들기</strong>
+              <strong>새 램플링 만들기</strong>
               <span className="muted">
                 {remaining > 0 ? `오늘 ${remaining}개 더 만들 수 있어요` : '오늘은 다 만들었어요. 내일 또 만들어요'}
               </span>
@@ -113,8 +113,8 @@ export default function HomePage() {
               <span className="character-card-plus">
                 <Plus size={28} />
               </span>
-              <strong>내 캐릭터 만들기</strong>
-              <span className="muted">로그인하면 좋아하는 캐릭터와 같이 공부할 수 있어요</span>
+              <strong>내 램플링 만들기</strong>
+              <span className="muted">로그인하면 좋아하는 캐릭터를 램플링으로 만들 수 있어요</span>
             </Link>
           ))}
       </div>
