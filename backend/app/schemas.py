@@ -33,6 +33,8 @@ class CharacterSummary(BaseModel):
     status: str
     icon_url: str | None
     poster_url: str | None
+    # 방 장면에 앉힐 배경 없는 캐릭터 이미지와 그 정보
+    cutout: AssetOut | None = None
     created_at: datetime
 
 

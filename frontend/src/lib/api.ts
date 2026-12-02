@@ -72,7 +72,7 @@ export type Theme = 'my-room' | 'classroom' | 'cafe' | 'library'
 
 export interface Asset {
   id: string
-  type: 'source' | 'figure' | 'icon' | 'study_loop' | 'break_loop' | 'poster'
+  type: 'source' | 'figure' | 'icon' | 'study_loop' | 'break_loop' | 'poster' | 'cutout'
   url: string
   content_type: string
   selected: boolean
@@ -115,6 +115,7 @@ export interface CharacterSummary {
   status: CharacterStatus
   icon_url: string | null
   poster_url: string | null
+  cutout?: Asset | null
   created_at: string
 }
 

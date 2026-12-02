@@ -1,5 +1,19 @@
+import type { BuddyPalette, RoomLook } from './buddy'
 import type { Asset, CharacterDetail } from './api'
 import { DEMO_CHARACTER, type StudyCharacter, type VideoSource } from './characters'
+
+const PALETTE_KEYS: (keyof BuddyPalette)[] = ['body', 'body_shade', 'highlight', 'cheek', 'leaf', 'ink']
+
+/** 배경을 지운 캐릭터 이미지가 있으면 방 장면에 앉힌다. */
+export function lookFromCutout(cutout: Asset | null | undefined): RoomLook | undefined {
+  if (!cutout) return undefined
+  const meta = cutout.meta ?? {}
+  const palette = meta.palette as Partial<BuddyPalette> | undefined
+  if (meta.style === 'blob' && palette && PALETTE_KEYS.every((key) => typeof palette[key] === 'string')) {
+    return { kind: 'blob', palette: palette as BuddyPalette }
+  }
+  return { kind: 'cutout', url: cutout.url }
+}
 
 function loopSource(assets: Asset[], type: Asset['type']): VideoSource {
   const loops = assets.filter((asset) => asset.type === type && asset.selected)
@@ -26,6 +40,8 @@ export function toStudyCharacter(character: CharacterDetail): StudyCharacter {
     breakLoop: loopSource(character.assets, 'break_loop'),
     poster: selectedAsset(character, 'poster')?.url ?? character.poster_url ?? undefined,
     icon: selectedAsset(character, 'icon')?.url ?? character.icon_url ?? undefined,
+    look: lookFromCutout(selectedAsset(character, 'cutout')),
+    theme: character.theme,
     lines: {
       start: pick('start'),
       rest: pick('rest'),
