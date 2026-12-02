@@ -2,10 +2,10 @@
 
 COMPOSE_PROD = docker compose -f docker-compose.prod.yml --env-file .env.production
 
-.PHONY: help install dev-api dev-web test lint format migrate migration up down prod-up prod-down prod-logs prod-migrate
+.PHONY: help install dev-api dev-web test lint format migrate migration up down prod-up prod-down prod-logs prod-migrate k8s-images k8s-local k8s-check
 
 help:
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
+	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
 
 install: ## 백엔드, 프론트엔드 의존성 설치
 	cd backend && pip install -r requirements.txt -r requirements-dev.txt
@@ -51,3 +51,13 @@ prod-logs: ## 운영 구성 로그 보기
 
 prod-migrate: ## 운영 DB 마이그레이션만 다시 실행
 	$(COMPOSE_PROD) run --rm migrate
+
+k8s-images: ## 쿠버네티스 로컬 배포용 이미지 빌드
+	docker build -t study-with-me-api:dev backend
+	docker build -t study-with-me-web:dev --target prod frontend
+
+k8s-local: ## 로컬 클러스터에 배포 (kind, minikube, k3d)
+	kubectl apply -k k8s/overlays/local
+
+k8s-check: ## 매니페스트가 잘 만들어지는지 확인
+	kubectl kustomize k8s/overlays/local > /dev/null && echo "local ok"
