@@ -1,4 +1,4 @@
-import { Check, Loader2, RefreshCw, Trash2 } from 'lucide-react'
+import { Check, Loader2, MessageCircle, RefreshCw, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
@@ -16,12 +16,13 @@ const POLL_MS = 2000
 export default function CharacterPage() {
   const { characterId = '' } = useParams()
   const navigate = useNavigate()
-  const { me, refresh } = useAuth()
+  const { status: authStatus, me, refresh } = useAuth()
   const copy = creationCopy(me?.usage?.source_kind)
   const [character, setCharacter] = useState<CharacterDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [repicking, setRepicking] = useState(false)
+  const [editingLines, setEditingLines] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -51,6 +52,7 @@ export default function CharacterPage() {
     try {
       setCharacter(await action())
       setRepicking(false)
+      setEditingLines(false)
       // 영상을 만들면 이번 달 남은 횟수가 바뀐다.
       void refresh()
     } catch (caught) {
@@ -76,7 +78,8 @@ export default function CharacterPage() {
     }
   }
 
-  if (!character) {
+  // 만들기 방식을 알기 전에 그리면 문구가 한 번 바뀌어 보이므로 로그인 정보까지 기다린다.
+  if (!character || authStatus === 'loading') {
     return (
       <section className="page">
         {error ? <p className="notice is-error">{error}</p> : <p className="muted">불러오는 중이에요.</p>}
@@ -129,6 +132,7 @@ export default function CharacterPage() {
           pending={pending}
           confirmLabel={copy.profile.confirm}
           onConfirm={(profile) => void saveAndConfirm(profile)}
+          onSuggestLines={(style) => api.suggestLines(characterId, style)}
           onReanalyze={() => void run(() => api.regenerate(characterId, 'analyze'))}
         />
       )}
@@ -144,7 +148,20 @@ export default function CharacterPage() {
         />
       )}
 
-      {(character.status === 'review_loops' || character.status === 'ready') && !repicking && (
+      {character.status === 'ready' && editingLines && character.profile && (
+        <ProfileEditor
+          mode="edit"
+          name={character.name}
+          profile={character.profile}
+          pending={pending}
+          confirmLabel="저장하기"
+          onConfirm={(profile) => void run(() => api.updateProfile(characterId, profile))}
+          onSuggestLines={(style) => api.suggestLines(characterId, style)}
+          onCancel={() => setEditingLines(false)}
+        />
+      )}
+
+      {(character.status === 'review_loops' || character.status === 'ready') && !repicking && !editingLines && (
         <LoopPreview
           character={character}
           copy={copy.loops}
@@ -168,10 +185,14 @@ export default function CharacterPage() {
         </div>
       )}
 
-      {character.status === 'ready' && (
+      {character.status === 'ready' && !editingLines && (
         <div className="ready-card">
           <Check size={22} />
           <span>{character.name}의 공부방이 준비됐어요.</span>
+          <button type="button" className="button-secondary" onClick={() => setEditingLines(true)}>
+            <MessageCircle size={16} />
+            말투와 대사 고치기
+          </button>
           <Link to={`/study/${character.id}`} className="button-primary">
             같이 공부하기
           </Link>

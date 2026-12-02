@@ -14,6 +14,8 @@ export interface CharacterLines {
   resume: string[]
   /** 오늘 공부를 마칠 때 */
   finish: string[]
+  /** 할 일 하나를 끝냈을 때 */
+  task_done: string[]
 }
 
 export interface StudyCharacter {
@@ -47,6 +49,7 @@ export const DEMO_CHARACTER: StudyCharacter = {
     rest: ['여기까지 잘했어. 잠깐 쉬자.', '물 한 잔 마시고 오자.', '어깨 한 번 쭉 펴 볼까?'],
     resume: ['다시 시작해 볼까?', '조금만 더 같이 해 보자.', '좋아, 이어서 가 보자.'],
     finish: ['오늘 정말 수고했어.', '오늘 한 만큼 분명히 남아 있을 거야.', '푹 쉬고 내일 또 보자.'],
+    task_done: ['하나 끝냈다! 잘했어.', '좋아, 다음 것도 같이 해 보자.', '착착 해내고 있네.', '방금 거 정말 잘했어.'],
   },
 }
 

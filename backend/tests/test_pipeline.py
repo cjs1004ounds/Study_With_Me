@@ -116,3 +116,32 @@ def test_invalid_profile_is_rejected(client, headers, character_id):
     profile["palette"]["primary"] = "orange"
     response = client.put(f"/api/characters/{character_id}/profile", json=profile, headers=headers)
     assert response.status_code == 422
+
+
+def test_suggest_lines_for_a_speech_style(client, headers, character_id):
+    response = client.post(
+        f"/api/characters/{character_id}/profile/lines", json={"speech_style": "차분한 존댓말"}, headers=headers
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["speech_style"] == "차분한 존댓말"
+    assert body["lines"]["start"][0] == "천천히 시작해 봐요."
+    assert len(body["lines"]["task_done"]) == 3
+
+
+def test_profile_can_be_edited_after_the_character_is_ready(client, headers, character_id):
+    client.post(f"/api/characters/{character_id}/generate", headers=headers)
+    body = client.post(f"/api/characters/{character_id}/profile/confirm", headers=headers).json()
+    figure_id = assets_of(body, "figure")[0]["id"]
+    client.post(f"/api/characters/{character_id}/figure", json={"asset_id": figure_id}, headers=headers)
+    body = client.post(f"/api/characters/{character_id}/approve", headers=headers).json()
+    assert body["status"] == "ready"
+
+    profile = body["profile"]
+    profile["speech_style"] = "다정한 존댓말"
+    profile["lines"]["task_done"] = ["하나 끝냈네요. 잘했어요."]
+    body = client.put(f"/api/characters/{character_id}/profile", json=profile, headers=headers).json()
+
+    assert body["status"] == "ready"
+    assert body["profile"]["lines"]["task_done"] == ["하나 끝냈네요. 잘했어요."]

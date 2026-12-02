@@ -7,10 +7,19 @@ from sqlalchemy import select
 from ..config import get_settings
 from ..deps import CurrentUser, DbSession, RequiredUser, StorageDep
 from ..generators.profile import CharacterProfile
+from ..generators.speech import detect_speech, lines_for
 from ..images import InvalidImage, is_scene_shape, normalize_upload
 from ..models import Asset, AssetType, Character
 from ..pipeline import service
-from ..schemas import CharacterOut, CharacterSummary, CharacterUpdate, FigureSelect, RegenerateRequest
+from ..schemas import (
+    CharacterOut,
+    CharacterSummary,
+    CharacterUpdate,
+    FigureSelect,
+    LineSuggestion,
+    LineSuggestionRequest,
+    RegenerateRequest,
+)
 from ..serializers import character_out, character_summary
 from ..storage import private_key
 from ..usage import use_creation, use_regeneration
@@ -161,6 +170,14 @@ def update_profile(
     character = get_owned_character(db, character_id, user.owner_key)
     service.update_profile(db, character, profile)
     return character_out(character, storage)
+
+
+@router.post("/{character_id}/profile/lines", response_model=LineSuggestion)
+def suggest_lines(character_id: str, payload: LineSuggestionRequest, db: DbSession, user: RequiredUser):
+    """적어 준 말투에 맞는 기본 대사를 돌려준다. 저장하지는 않는다."""
+    character = get_owned_character(db, character_id, user.owner_key)
+    speech = detect_speech(payload.speech_style)
+    return LineSuggestion(speech_style=speech.label, lines=lines_for(character.name, speech))
 
 
 @router.post("/{character_id}/profile/confirm", response_model=CharacterOut)

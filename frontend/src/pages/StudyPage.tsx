@@ -43,8 +43,6 @@ import { PHASE_LABEL, formatClock, formatDuration, type PhaseEndEvent } from '..
 
 type Panel = 'tasks' | 'sound' | 'decor' | 'settings' | null
 
-const TASK_DONE_LINES = ['하나 끝냈다! 잘했어.', '좋아, 다음 것도 같이 해 보자.', '착착 해내고 있네.', '방금 거 정말 잘했어.']
-
 interface Props {
   character?: StudyCharacter
 }
@@ -180,9 +178,9 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
 
   const completeTask = useCallback(
     (id: string) => {
-      if (tasks.toggle(id)) say(pickLine(TASK_DONE_LINES))
+      if (tasks.toggle(id)) say(pickLine(character.lines.task_done))
     },
-    [tasks, say],
+    [tasks, say, character.lines.task_done],
   )
 
   const togglePip = useCallback(() => {

@@ -25,6 +25,8 @@ class Lines(BaseModel):
     rest: list[str] = Field(default_factory=list, max_length=8)
     resume: list[str] = Field(default_factory=list, max_length=8)
     finish: list[str] = Field(default_factory=list, max_length=8)
+    # 할 일 하나를 끝냈을 때. 예전에 만든 프로필에는 없을 수 있다.
+    task_done: list[str] = Field(default_factory=list, max_length=8)
 
 
 class CharacterProfile(BaseModel):
@@ -45,16 +47,3 @@ def josa(word: str, with_final: str, without_final: str) -> str:
     if not 0xAC00 <= code <= 0xD7A3:
         return f"{word}{without_final}"
     return f"{word}{with_final if (code - 0xAC00) % 28 else without_final}"
-
-
-def default_lines(name: str) -> Lines:
-    return Lines(
-        start=["오늘도 같이 해 보자.", "나도 옆에서 같이 할게.", "천천히, 하나씩 해 보자."],
-        rest=["여기까지 잘했어. 잠깐 쉬자.", "물 한 잔 마시고 오자.", "어깨 한 번 쭉 펴 볼까?"],
-        resume=["다시 시작해 볼까?", "조금만 더 같이 해 보자.", "좋아, 이어서 가 보자."],
-        finish=[
-            "오늘 정말 수고했어.",
-            f"오늘도 {josa(name, '이랑', '랑')} 같이 해 줘서 고마워.",
-            "푹 쉬고 내일 또 보자.",
-        ],
-    )
