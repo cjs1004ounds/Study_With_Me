@@ -84,15 +84,13 @@ export function createScheduler(ctx: AudioContext, callback: (time: number) => n
 interface CrackleOptions {
   minGapMs: number
   maxGapMs: number
-  /** 0과 1 사이. 높을수록 소리가 몇 개씩 몰려서 난다. (장작이 연달아 튀는 느낌) */
-  cluster?: number
   frequency: () => number
   q: number
   decay: () => number
   level: () => number
 }
 
-/** 빗방울, 장작 튀는 소리처럼 짧게 툭툭 끊기는 소리 */
+/** 빗방울, 레코드판 잡음처럼 짧게 툭툭 끊기는 소리 */
 export function createCrackle(ctx: AudioContext, options: CrackleOptions): Channel {
   const output = ctx.createGain()
   const noise = createWhiteNoise(ctx)
@@ -117,9 +115,6 @@ export function createCrackle(ctx: AudioContext, options: CrackleOptions): Chann
       },
       (time - ctx.currentTime + decay) * 1000 + 200,
     )
-    if (options.cluster && Math.random() < options.cluster) {
-      return (8 + Math.random() * 45) / 1000
-    }
     const gap = options.minGapMs + Math.random() * (options.maxGapMs - options.minGapMs)
     return gap / 1000
   })

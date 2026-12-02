@@ -1,18 +1,14 @@
 /**
  * 공부 화면 배경 소리.
  *
- * 저작권 걱정 없이 쓸 수 있도록 음원 파일 없이 Web Audio로 직접 소리를 만든다.
+ * 로파이, 빗소리, 잔잔한 소음은 Web Audio로 직접 만들고, 모닥불과 연필 소리는 녹음을 반복해서 들려준다.
  * 브라우저 자동 재생 정책 때문에 사용자가 버튼을 누른 뒤에 start()를 호출해야 한다.
  */
+import fireUrl from '../../assets/sounds/fire.mp3'
+import pencilUrl from '../../assets/sounds/pencil.mp3'
 import { createLofiChannel } from './lofi'
-import {
-  createBrownNoise,
-  createCrackle,
-  createPinkNoise,
-  createScheduler,
-  createWobble,
-  type Channel,
-} from './nodes'
+import { createBrownNoise, createCrackle, createPinkNoise, createWobble, type Channel } from './nodes'
+import { createSampleChannel, type SampleLoop } from './samples'
 
 export type SoundId = 'lofi' | 'rain' | 'fire' | 'pencil' | 'noise'
 
@@ -91,115 +87,10 @@ function createRain(ctx: AudioContext): Channel {
   }
 }
 
-function createFire(ctx: AudioContext): Channel {
-  const output = ctx.createGain()
-  output.gain.value = 1.9
-
-  // 불이 타는 낮은 소리. 크면 바람 소리처럼 들려서 바탕에만 깔아 둔다.
-  const rumble = createBrownNoise(ctx)
-  const lowpass = ctx.createBiquadFilter()
-  lowpass.type = 'lowpass'
-  lowpass.frequency.value = 300
-  const rumbleGain = ctx.createGain()
-  rumbleGain.gain.value = 0.09
-  rumble.connect(lowpass).connect(rumbleGain).connect(output)
-  const flicker = createWobble(ctx, rumbleGain.gain, 0.2, 1.5)
-
-  // 타닥타닥 잘게 튀는 소리. 몇 개씩 몰려서 난다.
-  const crackle = createCrackle(ctx, {
-    minGapMs: 70,
-    maxGapMs: 520,
-    cluster: 0.45,
-    frequency: () => 1400 + Math.random() * 3600,
-    q: 1.1,
-    decay: () => 0.004 + Math.random() * 0.018,
-    level: () => 0.25 + Math.random() * 0.75,
-  })
-  crackle.output.connect(output)
-
-  // 가끔 장작이 탁 하고 갈라지는 굵은 소리
-  const pops = createCrackle(ctx, {
-    minGapMs: 700,
-    maxGapMs: 3200,
-    frequency: () => 450 + Math.random() * 900,
-    q: 2.2,
-    decay: () => 0.04 + Math.random() * 0.07,
-    level: () => 0.7 + Math.random() * 0.6,
-  })
-  pops.output.connect(output)
-
-  return {
-    output,
-    stop() {
-      rumble.stop()
-      flicker.stop()
-      crackle.stop()
-      pops.stop()
-    },
-  }
-}
-
-function createPencil(ctx: AudioContext): Channel {
-  const output = ctx.createGain()
-  output.gain.value = 1.7
-
-  // 연필심이 종이를 긁는 소리. 너무 높은 소리는 잘라 내서 지직거리는 느낌을 없앤다.
-  const source = createPinkNoise(ctx)
-  const band = ctx.createBiquadFilter()
-  band.type = 'bandpass'
-  band.frequency.value = 2000
-  band.Q.value = 0.8
-  const soften = ctx.createBiquadFilter()
-  soften.type = 'lowpass'
-  soften.frequency.value = 4200
-  // 종이 결에 걸려서 소리가 잘게 떨리는 느낌
-  const grain = ctx.createGain()
-  grain.gain.value = 0.55
-  const roughness = createWobble(ctx, grain.gain, 9, 55)
-  const envelope = ctx.createGain()
-  envelope.gain.value = 0
-  source.connect(band).connect(soften).connect(grain).connect(envelope).connect(output)
-
-  // 책상이 같이 울리는 낮은 소리
-  const body = ctx.createBiquadFilter()
-  body.type = 'bandpass'
-  body.frequency.value = 520
-  body.Q.value = 1.6
-  const bodyGain = ctx.createGain()
-  bodyGain.gain.value = 0.5
-  source.connect(body).connect(bodyGain).connect(envelope)
-
-  // 글자 하나는 짧은 획 몇 개, 단어 사이는 잠깐 쉬고, 가끔은 생각하느라 길게 멈춘다.
-  const scheduler = createScheduler(ctx, (time) => {
-    const strokes = 3 + Math.floor(Math.random() * 6)
-    let t = time
-    for (let i = 0; i < strokes; i += 1) {
-      const length = 0.05 + Math.random() * 0.13
-      const peak = 0.3 + Math.random() * 0.4
-      // 획을 긋는 속도가 빨라졌다 느려지면서 소리 높이가 같이 움직인다.
-      const from = 1500 + Math.random() * 900
-      const to = from + (Math.random() < 0.5 ? 1 : -1) * (300 + Math.random() * 600)
-      band.frequency.setValueAtTime(from, t)
-      band.frequency.linearRampToValueAtTime(Math.max(900, to), t + length)
-      envelope.gain.setValueAtTime(0, t)
-      envelope.gain.linearRampToValueAtTime(peak, t + 0.012)
-      envelope.gain.linearRampToValueAtTime(peak * 0.55, t + length * 0.7)
-      envelope.gain.linearRampToValueAtTime(0, t + length)
-      t += length + 0.025 + Math.random() * 0.07
-    }
-    const pause = Math.random() < 0.18 ? 1.6 + Math.random() * 2.8 : 0.22 + Math.random() * 0.5
-    return t - time + pause
-  })
-
-  return {
-    output,
-    stop() {
-      scheduler.stop()
-      roughness.stop()
-      source.stop()
-    },
-  }
-}
+// 모닥불과 연필은 합성으로는 실제 소리와 거리가 멀어서 녹음을 쓴다.
+// 반복 구간은 파일을 만들 때 정한 값이다. (assets/sounds/README.md)
+const FIRE_LOOP: SampleLoop = { url: fireUrl, loopStart: 0.5, loopEnd: 72.5 }
+const PENCIL_LOOP: SampleLoop = { url: pencilUrl, loopStart: 0.5, loopEnd: 32 }
 
 function createNoise(ctx: AudioContext): Channel {
   const output = ctx.createGain()
@@ -214,8 +105,8 @@ function createNoise(ctx: AudioContext): Channel {
 const FACTORIES: Record<SoundId, (ctx: AudioContext) => Channel> = {
   lofi: createLofiChannel,
   rain: createRain,
-  fire: createFire,
-  pencil: createPencil,
+  fire: (ctx) => createSampleChannel(ctx, FIRE_LOOP),
+  pencil: (ctx) => createSampleChannel(ctx, PENCIL_LOOP),
   noise: createNoise,
 }
 
