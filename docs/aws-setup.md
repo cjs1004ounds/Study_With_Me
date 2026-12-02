@@ -6,6 +6,7 @@
 ## 0. 계정 보안 (끝남)
 
 - 루트 계정 MFA, 작업용 IAM 사용자(MFA 포함), 예산 알림, 리전 서울
+- 유료 요금제(Paid plan)로 업그레이드. 무료 요금제에서는 t3.small까지만 고를 수 있고, 크레딧이 떨어지면 서버가 멈춰요. 업그레이드해도 남은 크레딧은 그대로 쓰여요.
 
 ## 1. EC2 인스턴스 만들기
 
@@ -13,10 +14,10 @@ EC2 → 인스턴스 → **인스턴스 시작**
 
 | 항목 | 값 | 이유 |
 | --- | --- | --- |
-| 이름 | `study-with-me` | |
-| AMI | Ubuntu Server 24.04 LTS (64비트 x86) | k3s 공식 지원 |
-| 인스턴스 유형 | `t3.medium` (2 vCPU, 4GB) | k3s, DB, 저장소, 앱을 한 대에서 돌리려면 4GB가 필요해요 |
-| 키 페어 | **새 키 페어 생성** → ED25519, `.pem` | 서버 접속 열쇠. 다시 받을 수 없으니 잘 보관하세요 |
+| 이름 | `lampling` | |
+| AMI | Ubuntu Server 26.04 LTS (64비트 x86) | 콘솔 기본값. k3s 정상 동작 |
+| 인스턴스 유형 | `t3.small` (2 vCPU, 2GB) | 한 달 약 26달러. 스왑 2GB를 붙이고 앱을 한 개씩만 띄워요. 부족하면 `t3.medium`(4GB, 약 45달러)으로 올려요 |
+| 키 페어 | **새 키 페어 생성** → 이름 `lampling`, ED25519, `.pem` | 서버 접속 열쇠. 다시 받을 수 없으니 잘 보관하세요 |
 | 스토리지 | 30GiB, gp3 | 이미지, 영상, DB가 저장돼요 |
 
 **네트워크 설정 → 편집**
@@ -26,7 +27,7 @@ EC2 → 인스턴스 → **인스턴스 시작**
 | VPC | 기본 VPC |
 | 서브넷 | 기본값 (아무거나) |
 | 퍼블릭 IP 자동 할당 | 활성화 |
-| 방화벽(보안 그룹) | **보안 그룹 생성**, 이름 `study-with-me-sg` |
+| 방화벽(보안 그룹) | **보안 그룹 생성**, 이름 `lampling-sg` |
 
 **보안 그룹 인바운드 규칙**
 
@@ -57,7 +58,7 @@ DB가 같은 서버 안에 있고 보안 그룹으로 22, 80, 443만 열어 두�
 서버를 껐다 켜면 IP가 바뀌어서 도메인 연결이 끊겨요. 고정 IP를 붙여 둬요.
 
 1. EC2 → 네트워크 및 보안 → **탄력적 IP** → **탄력적 IP 주소 할당** → 할당
-2. 만든 IP 선택 → 작업 → **탄력적 IP 주소 연결** → 인스턴스에서 `study-with-me` 선택 → 연결
+2. 만든 IP 선택 → 작업 → **탄력적 IP 주소 연결** → 인스턴스에서 `lampling` 선택 → 연결
 
 공인 IPv4 주소는 사용하는 동안 시간당 요금이 나와요. 서버를 완전히 없앨 때는 탄력적 IP도 **릴리스**해야 요금이 멈춰요.
 
@@ -66,17 +67,17 @@ DB가 같은 서버 안에 있고 보안 그룹으로 22, 80, 443만 열어 두�
 내려받은 키 파일이 있는 폴더에서 (Windows는 PowerShell):
 
 ```bash
-ssh -i study-with-me.pem ubuntu@<탄력적 IP>
+ssh -i lampling.pem ubuntu@<탄력적 IP>
 ```
 
 Windows에서 `UNPROTECTED PRIVATE KEY FILE` 오류가 나면 키 파일 권한을 나만 읽게 바꿔요.
 
 ```powershell
-icacls .\study-with-me.pem /inheritance:r
-icacls .\study-with-me.pem /grant:r "$($env:USERNAME):R"
+icacls .\lampling.pem /inheritance:r
+icacls .\lampling.pem /grant:r "$($env:USERNAME):R"
 ```
 
-macOS, Linux는 `chmod 400 study-with-me.pem`.
+macOS, Linux는 `chmod 400 lampling.pem`.
 
 접속되면 먼저 업데이트해요.
 
@@ -86,17 +87,17 @@ sudo apt update && sudo apt upgrade -y
 
 ## 4. 도메인 연결
 
-도메인을 산 곳(가비아, Cloudflare 등)의 DNS 설정에서
+Porkbun → Domain Management → `lampling.study`의 **DNS**에서 기본으로 들어 있는 기록 2개를 지우고
 
 | 종류 | 이름 | 값 |
 | --- | --- | --- |
 | A | `@` (루트 도메인) | 탄력적 IP |
 
-를 추가해요. 반영까지 몇 분에서 몇 시간 걸릴 수 있어요. `nslookup 내도메인`으로 IP가 나오면 준비된 거예요.
-
-Cloudflare를 쓴다면 처음에는 프록시를 **끈 상태(회색 구름, DNS only)**로 두세요. 인증서 발급이 끝난 뒤 켜도 돼요.
+를 추가해요. 반영까지 몇 분에서 몇 시간 걸릴 수 있어요. `nslookup lampling.study`로 IP가 나오면 준비된 거예요.
 
 ## 5. 비용 줄이기
+
+- 서버 크기는 **중지 → 작업 → 인스턴스 설정 → 인스턴스 유형 변경 → 시작**으로 몇 분 만에 바꿀 수 있어요. 데이터는 그대로 남아요.
 
 - 쓰지 않을 때 인스턴스를 **중지**하면 서버 요금은 멈춰요. 디스크(EBS)와 탄력적 IP 요금은 계속 나와요.
 - 1년 이상 쓸 거라면 Savings Plans로 서버 요금을 줄일 수 있어요.

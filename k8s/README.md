@@ -37,7 +37,24 @@ api, worker ─ postgres, redis, minio   (이 연결만 허용)
 AWS 콘솔에서 EC2와 보안 그룹을 만드는 방법은 [docs/aws-setup.md](../docs/aws-setup.md)에 있어요.
 아래는 서버에 SSH로 접속한 뒤의 순서예요.
 
-### 1. k3s 설치
+### 1. 스왑 메모리 추가 (메모리 2GB 서버)
+
+t3.small은 메모리가 2GB라서 디스크 2GB를 예비 메모리(스왑)로 붙여 둬요. 메모리가 잠깐 모자랄 때 서버가 멈추지 않게 해 줘요.
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab   # 다시 켜도 유지
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swap.conf  # 꼭 필요할 때만 스왑 사용
+sudo sysctl --system
+free -h                  # Swap 줄에 2.0Gi가 보이면 성공
+```
+
+t3.medium 이상이면 건너뛰어도 돼요.
+
+### 2. k3s 설치
 
 ```bash
 curl -sfL https://get.k3s.io | sh -
@@ -49,9 +66,11 @@ sudo chown $USER ~/.kube/config
 kubectl get nodes        # STATUS가 Ready면 성공
 ```
 
-k3s에는 Traefik, metrics-server(자동 확장에 필요), 디스크 저장소가 기본으로 들어 있어요.
+k3s에는 Traefik, metrics-server, 디스크 저장소가 기본으로 들어 있어요.
 
-### 2. 클러스터 설정 (한 번만)
+`overlays/k3s`는 메모리 2GB 서버 기준이라 api, worker, web을 한 개씩만 띄우고 자동 확장(HPA)은 꺼 둬요. 서버를 t3.medium 이상으로 올리면 `kustomization.yaml`의 HPA 삭제 패치를 지워서 다시 켤 수 있어요.
+
+### 3. 클러스터 설정 (한 번만)
 
 ```bash
 git clone https://github.com/cjs1004ounds/Study_With_Me.git
@@ -68,7 +87,7 @@ kubectl -n cert-manager rollout status deploy/cert-manager-webhook
 kubectl apply -f k8s/cluster/cert-issuer.yaml
 ```
 
-### 3. 설정값 채우기
+### 4. 설정값 채우기
 
 ```bash
 cd k8s/overlays/k3s
@@ -77,12 +96,12 @@ cp datastore.env.example datastore.env
 openssl rand -hex 24     # 나온 값을 POSTGRES_PASSWORD에, 한 번 더 실행해서 MINIO_ROOT_PASSWORD에
 nano datastore.env
 nano app.env             # 카카오, 네이버 키
-nano site.env            # SITE_HOST=내 도메인
 ```
 
 `app.env`, `datastore.env`는 깃에 올라가지 않아요. 서버에만 두세요.
+도메인은 `site.env`에 이미 `lampling.study`로 들어 있어요.
 
-### 4. 배포
+### 5. 배포
 
 도메인의 DNS A 레코드가 EC2 고정 IP를 가리키고 있어야 인증서가 발급돼요.
 
@@ -92,7 +111,7 @@ kubectl -n study-with-me get pods -w      # 모두 Running이 될 때까지
 kubectl -n study-with-me get certificate  # READY가 True면 HTTPS 준비 끝
 ```
 
-### 5. 새 버전 올리기
+### 6. 새 버전 올리기
 
 main에 머지하면 GitHub Actions가 이미지를 새로 올려요. 서버에서는 다시 시작만 하면 돼요.
 
