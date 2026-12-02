@@ -1,5 +1,7 @@
 # Study With Me
 
+[![CI](https://github.com/cjs1004ounds/Study_With_Me/actions/workflows/ci.yml/badge.svg)](https://github.com/cjs1004ounds/Study_With_Me/actions/workflows/ci.yml)
+
 내가 고른 캐릭터가 책상 앞에서 같이 공부해 주는 웹 공부방입니다.
 
 캐릭터 이미지를 올리면 생김새와 색을 분석해서 피규어 스타일 캐릭터로 만들고, 브라우저에서 직접 그린 공부방에 앉혀서 타이머, 배경 소리와 함께 보여 줍니다.
