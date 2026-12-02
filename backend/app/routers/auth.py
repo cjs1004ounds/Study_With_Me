@@ -1,0 +1,207 @@
+import contextlib
+import secrets
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Cookie, HTTPException, Query, Response, status
+from fastapi.responses import RedirectResponse
+from sqlalchemy import delete, select, update
+from sqlalchemy.orm import Session
+
+from ..auth import (
+    COOKIE_NAME,
+    PROVIDERS,
+    STATE_COOKIE,
+    OAuthError,
+    create_session,
+    hash_password,
+    revoke_session,
+    user_for_profile,
+    verify_password,
+)
+from ..config import get_settings
+from ..deps import ClientId, CurrentUser, DbSession, RequiredUser, StorageDep
+from ..models import Character, StudySession, User
+from ..schemas import LoginIn, MeOut, ProviderOut, SignupIn, UsageOut, UserOut
+from ..usage import created_today, next_reset_at
+
+router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+def _me(db: Session, user: User | None) -> MeOut:
+    settings = get_settings()
+    providers = [ProviderOut(id=p.name, label=p.label) for p in PROVIDERS.values() if p.enabled(settings)]
+    if user is None:
+        return MeOut(user=None, providers=providers, usage=None)
+    return MeOut(
+        user=UserOut(
+            id=user.id,
+            display_name=user.display_name,
+            email=user.email,
+            providers=[account.provider for account in user.accounts],
+        ),
+        providers=providers,
+        usage=UsageOut(
+            daily_character_limit=settings.daily_character_limit,
+            created_today=created_today(db, user),
+            regenerate_limit=settings.regenerate_limit,
+            resets_at=next_reset_at(),
+        ),
+    )
+
+
+def _set_session_cookie(response: Response, token: str, expires: datetime) -> None:
+    response.set_cookie(
+        COOKIE_NAME,
+        token,
+        expires=expires,
+        httponly=True,
+        samesite="lax",
+        secure=get_settings().cookie_secure,
+        path="/",
+    )
+
+
+def _safe_next(value: str | None) -> str:
+    """로그인 뒤 돌아갈 경로. 다른 사이트로 보내지 않도록 우리 사이트 안의 경로만 허용한다."""
+    if not value or not value.startswith("/") or value.startswith("//") or "\\" in value:
+        return "/"
+    return value
+
+
+def claim_anonymous_data(db: Session, user: User, client_id: str) -> None:
+    """로그인하기 전에 이 브라우저에서 쌓은 공부 기록과 캐릭터를 내 계정으로 옮긴다."""
+    if client_id == "local":
+        return
+    owner = user.owner_key
+    db.execute(update(Character).where(Character.owner_id == client_id).values(owner_id=owner))
+    # 이미 계정에 있는 기록(같은 client_ref)은 옮기지 않고 지운다.
+    existing = set(
+        db.scalars(
+            select(StudySession.client_ref).where(StudySession.owner_id == owner, StudySession.client_ref.is_not(None))
+        )
+    )
+    if existing:
+        db.execute(
+            delete(StudySession).where(StudySession.owner_id == client_id, StudySession.client_ref.in_(existing))
+        )
+    db.execute(update(StudySession).where(StudySession.owner_id == client_id).values(owner_id=owner))
+    db.commit()
+
+
+@router.get("/me", response_model=MeOut)
+def me(db: DbSession, user: CurrentUser):
+    return _me(db, user)
+
+
+@router.post("/signup", response_model=MeOut, status_code=status.HTTP_201_CREATED)
+def signup(payload: SignupIn, response: Response, db: DbSession, client_id: ClientId):
+    email = payload.email.strip().lower()
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 가입한 이메일이에요.")
+    user = User(email=email, password_hash=hash_password(payload.password), display_name=payload.display_name.strip())
+    db.add(user)
+    db.commit()
+    token, expires = create_session(db, user)
+    _set_session_cookie(response, token, expires)
+    claim_anonymous_data(db, user, client_id)
+    return _me(db, user)
+
+
+@router.post("/login", response_model=MeOut)
+def login(payload: LoginIn, response: Response, db: DbSession, client_id: ClientId):
+    user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
+    if user is None or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="이메일이나 비밀번호가 맞지 않아요.")
+    token, expires = create_session(db, user)
+    _set_session_cookie(response, token, expires)
+    claim_anonymous_data(db, user, client_id)
+    return _me(db, user)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(response: Response, db: DbSession, swm_session: Annotated[str | None, Cookie()] = None):
+    revoke_session(db, swm_session)
+    response.delete_cookie(COOKIE_NAME, path="/")
+
+
+@router.post("/claim", response_model=MeOut)
+def claim(db: DbSession, user: RequiredUser, client_id: ClientId):
+    """카카오, 네이버로 로그인하고 돌아온 뒤 화면에서 호출한다."""
+    claim_anonymous_data(db, user, client_id)
+    return _me(db, user)
+
+
+@router.delete("/account", status_code=status.HTTP_204_NO_CONTENT)
+def delete_account(response: Response, db: DbSession, user: RequiredUser, storage: StorageDep):
+    """탈퇴: 계정과 캐릭터, 공부 기록, 업로드한 파일을 모두 지운다."""
+    owner = user.owner_key
+    characters = db.scalars(select(Character).where(Character.owner_id == owner)).all()
+    keys = [asset.storage_key for character in characters for asset in character.assets]
+    for character in characters:
+        db.delete(character)
+    db.execute(delete(StudySession).where(StudySession.owner_id == owner))
+    db.delete(user)
+    db.commit()
+    for key in keys:
+        with contextlib.suppress(Exception):
+            storage.delete(key)
+    response.delete_cookie(COOKIE_NAME, path="/")
+
+
+@router.get("/{provider}/start", include_in_schema=False)
+def oauth_start(provider: str, next: Annotated[str | None, Query()] = None):
+    settings = get_settings()
+    info = PROVIDERS.get(provider)
+    if info is None or not info.enabled(settings):
+        raise HTTPException(status_code=404, detail="사용할 수 없는 로그인 방식이에요.")
+    state = secrets.token_urlsafe(16)
+    redirect = RedirectResponse(info.authorize(settings, state), status_code=302)
+    redirect.set_cookie(
+        STATE_COOKIE,
+        f"{state}|{_safe_next(next)}",
+        max_age=600,
+        httponly=True,
+        samesite="lax",
+        secure=settings.cookie_secure,
+        path="/api/auth",
+    )
+    return redirect
+
+
+@router.get("/{provider}/callback", include_in_schema=False)
+def oauth_callback(
+    provider: str,
+    db: DbSession,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+    swm_oauth_state: Annotated[str | None, Cookie()] = None,
+):
+    settings = get_settings()
+    frontend = settings.frontend_url.rstrip("/")
+    info = PROVIDERS.get(provider)
+
+    def fail(reason: str) -> RedirectResponse:
+        response = RedirectResponse(f"{frontend}/login?error={reason}", status_code=302)
+        response.delete_cookie(STATE_COOKIE, path="/api/auth")
+        return response
+
+    if info is None or not info.enabled(settings):
+        return fail("provider")
+    if error or not code:
+        return fail("cancelled")
+    saved_state, _, next_path = (swm_oauth_state or "").partition("|")
+    if not state or not saved_state or not secrets.compare_digest(state, saved_state):
+        return fail("state")
+    try:
+        profile = info.fetch_profile(settings, code, state)
+    except OAuthError:
+        return fail("provider_error")
+
+    user = user_for_profile(db, profile)
+    token, expires = create_session(db, user)
+    response = RedirectResponse(f"{frontend}{_safe_next(next_path)}", status_code=302)
+    _set_session_cookie(response, token, expires)
+    response.delete_cookie(STATE_COOKIE, path="/api/auth")
+    return response
