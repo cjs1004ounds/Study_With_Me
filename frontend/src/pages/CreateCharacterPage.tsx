@@ -1,6 +1,8 @@
 import { ImagePlus, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
+
+import { remainingCreations, useAuth } from '../hooks/useAuth'
 
 import { api, type Theme } from '../lib/api'
 import { THEME_OPTIONS } from '../lib/characterAssets'
@@ -11,6 +13,7 @@ const PERSONALITY_EXAMPLES = ['다정하고 차분함', '장난기 많고 밝음
 
 export default function CreateCharacterPage() {
   const navigate = useNavigate()
+  const { status, me, refresh } = useAuth()
   const [files, setFiles] = useState<File[]>([])
   const [name, setName] = useState('')
   const [personality, setPersonality] = useState('')
@@ -35,7 +38,8 @@ export default function CreateCharacterPage() {
     setFiles((prev) => [...prev, ...images].slice(0, MAX_IMAGES))
   }
 
-  const canSubmit = files.length > 0 && name.trim().length > 0 && rights && !submitting
+  const remaining = remainingCreations(me)
+  const canSubmit = files.length > 0 && name.trim().length > 0 && rights && !submitting && remaining > 0
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -53,12 +57,16 @@ export default function CreateCharacterPage() {
     try {
       const created = await api.createCharacter(form)
       await api.startGeneration(created.id)
+      void refresh()
       navigate(`/characters/${created.id}`)
     } catch (caught) {
       setError((caught as Error).message)
       setSubmitting(false)
     }
   }
+
+  if (status === 'loading') return null
+  if (status === 'ready' && !me?.user) return <Navigate to="/login?next=/characters/new" replace />
 
   return (
     <section className="page create">
@@ -69,6 +77,14 @@ export default function CreateCharacterPage() {
       <p className="muted">
         캐릭터 이미지를 올리면 생김새를 분석해서 책상 앞에서 같이 공부하는 피규어 캐릭터로 만들어 드려요.
       </p>
+
+      {me?.usage && (
+        <p className={`notice ${remaining === 0 ? 'is-error' : ''}`}>
+          {remaining > 0
+            ? `오늘 ${remaining}개 더 만들 수 있어요. 캐릭터마다 다시 만들기는 ${me.usage.regenerate_limit}번까지 할 수 있어요.`
+            : `오늘은 캐릭터를 ${me.usage.daily_character_limit}개 다 만들었어요. 내일 다시 만들 수 있어요.`}
+        </p>
+      )}
 
       <form className="create-form" onSubmit={submit}>
         <fieldset className="form-section">

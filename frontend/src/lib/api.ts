@@ -1,10 +1,11 @@
 /** 백엔드 API 호출 */
 
-export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ?? 'http://localhost:8000'
+/** 비워 두면 같은 주소의 /api로 요청한다. 개발 서버에서는 Vite가 API 서버로 넘겨 준다. */
+export const API_URL: string = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/$/, '')
 
 const CLIENT_ID_KEY = 'swm.clientId'
 
-/** 로그인 기능이 생기기 전까지 브라우저마다 하나씩 쓰는 익명 id */
+/** 로그인하지 않았을 때 이 브라우저의 공부 기록을 구분하는 익명 id */
 export function getClientId(): string {
   try {
     let id = window.localStorage.getItem(CLIENT_ID_KEY)
@@ -36,7 +37,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   let response: Response
   try {
-    response = await fetch(`${API_URL}${path}`, { ...init, headers })
+    response = await fetch(`${API_URL}${path}`, { ...init, headers, credentials: 'include' })
   } catch {
     throw new ApiError(0, '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.')
   }
@@ -137,6 +138,31 @@ export interface StatsResponse {
   by_character: { character_id: string; focus_seconds: number }[]
 }
 
+export interface AuthUser {
+  id: string
+  display_name: string
+  email: string | null
+  providers: string[]
+}
+
+export interface AuthProvider {
+  id: 'kakao' | 'naver'
+  label: string
+}
+
+export interface Usage {
+  daily_character_limit: number
+  created_today: number
+  regenerate_limit: number
+  resets_at: string
+}
+
+export interface Me {
+  user: AuthUser | null
+  providers: AuthProvider[]
+  usage: Usage | null
+}
+
 export const api = {
   health: async (timeoutMs = 2500): Promise<boolean> => {
     const controller = new AbortController()
@@ -150,6 +176,18 @@ export const api = {
       window.clearTimeout(timer)
     }
   },
+
+  me: () => request<Me>('/api/auth/me'),
+  signup: (body: { email: string; password: string; display_name: string }) =>
+    request<Me>('/api/auth/signup', { method: 'POST', body: JSON.stringify(body) }),
+  login: (body: { email: string; password: string }) =>
+    request<Me>('/api/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
+  claim: () => request<Me>('/api/auth/claim', { method: 'POST' }),
+  deleteAccount: () => request<void>('/api/auth/account', { method: 'DELETE' }),
+  /** 카카오, 네이버 로그인은 페이지를 이동해서 진행한다. */
+  oauthStartUrl: (provider: string, next = '/') =>
+    `${API_URL}/api/auth/${provider}/start?next=${encodeURIComponent(next)}`,
 
   listCharacters: () => request<CharacterSummary[]>('/api/characters'),
   getCharacter: (id: string) => request<CharacterDetail>(`/api/characters/${id}`),

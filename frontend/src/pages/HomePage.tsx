@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 
 import CharacterCard from '../components/character/CharacterCard'
 import { useApiStatus } from '../hooks/useApiStatus'
+import { remainingCreations, useAuth } from '../hooks/useAuth'
 import { api, type CharacterSummary } from '../lib/api'
 import { lookFromCutout } from '../lib/characterAssets'
 import { DEMO_CHARACTER } from '../lib/characters'
@@ -21,13 +22,16 @@ function greeting(hour: number): string {
 
 export default function HomePage() {
   const apiStatus = useApiStatus()
+  const { me } = useAuth()
+  const user = me?.user
+  const remaining = remainingCreations(me)
   const [characters, setCharacters] = useState<CharacterSummary[]>([])
   const [loadError, setLoadError] = useState<string | null>(null)
   const [now] = useState(() => new Date())
   const [sessions] = useState(() => listSessions())
 
   useEffect(() => {
-    if (apiStatus !== 'online') return
+    if (apiStatus !== 'online' || !user) return
     let cancelled = false
     api
       .listCharacters()
@@ -41,7 +45,7 @@ export default function HomePage() {
     return () => {
       cancelled = true
     }
-  }, [apiStatus])
+  }, [apiStatus, user])
 
   const todaySeconds = secondsOnDay(sessions, now)
   const streak = streakDays(sessions, now)
@@ -82,7 +86,7 @@ export default function HomePage() {
           caption="기본 캐릭터"
           status="ready"
         />
-        {characters.map((character) => (
+        {(user ? characters : []).map((character) => (
           <CharacterCard
             key={character.id}
             to={character.status === 'ready' ? `/study/${character.id}` : `/characters/${character.id}`}
@@ -93,15 +97,26 @@ export default function HomePage() {
             status={character.status}
           />
         ))}
-        {apiStatus === 'online' && (
-          <Link to="/characters/new" className="character-card is-new">
-            <span className="character-card-plus">
-              <Plus size={28} />
-            </span>
-            <strong>새 캐릭터 만들기</strong>
-            <span className="muted">내가 좋아하는 캐릭터와 같이 공부해요</span>
-          </Link>
-        )}
+        {apiStatus === 'online' &&
+          (user ? (
+            <Link to="/characters/new" className={`character-card is-new ${remaining === 0 ? 'is-spent' : ''}`}>
+              <span className="character-card-plus">
+                <Plus size={28} />
+              </span>
+              <strong>새 캐릭터 만들기</strong>
+              <span className="muted">
+                {remaining > 0 ? `오늘 ${remaining}개 더 만들 수 있어요` : '오늘은 다 만들었어요. 내일 또 만들어요'}
+              </span>
+            </Link>
+          ) : (
+            <Link to="/login?next=/characters/new" className="character-card is-new">
+              <span className="character-card-plus">
+                <Plus size={28} />
+              </span>
+              <strong>내 캐릭터 만들기</strong>
+              <span className="muted">로그인하면 좋아하는 캐릭터와 같이 공부할 수 있어요</span>
+            </Link>
+          ))}
       </div>
     </section>
   )
