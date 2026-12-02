@@ -57,7 +57,26 @@ free -h                  # Swap 줄에 2.0Gi가 보이면 성공
 
 t3.medium 이상이면 건너뛰어도 돼요.
 
-### 2. k3s 설치
+### 2. Ubuntu 26.04 AppArmor 임시 조치
+
+Ubuntu 26.04의 최근 커널(7.0.0-1018-aws에서 확인)에서는 containerd 컨테이너의 AppArmor 라벨이 바뀌어서, 시작할 때 `gosu`로 권한을 낮추는 이미지(`postgres:16-alpine` 등)가 CPU만 쓰면서 멈춰요. Canonical에 버그([LP #2172531](https://bugs.launchpad.net/bugs/2172531))로 올라가 있어요.
+
+고쳐진 커널이 나올 때까지 아래 설정으로 피해요.
+
+```bash
+echo 'kernel.apparmor_restrict_unprivileged_unconfined=0' | sudo tee /etc/sysctl.d/99-k3s-apparmor.conf
+sudo sysctl --system
+```
+
+이 설정은 Ubuntu 26.04가 켜 두는 보안 강화 항목 하나(로그인한 일반 사용자가 AppArmor 프로필을 바꿔 권한 제한을 우회하는 것을 막음)를 꺼요. 관리자 계정만 쓰는 서버라 영향은 작지만, 커널이 고쳐지면 되돌려 주세요.
+
+```bash
+sudo rm /etc/sysctl.d/99-k3s-apparmor.conf && sudo sysctl -w kernel.apparmor_restrict_unprivileged_unconfined=1
+```
+
+이미 떠 있는 파드는 다시 시작해야 새 설정이 적용돼요.
+
+### 3. k3s 설치
 
 ```bash
 curl -sfL https://get.k3s.io | sh -
@@ -73,7 +92,7 @@ k3s에는 Traefik, metrics-server, 디스크 저장소가 기본으로 들어 �
 
 `overlays/k3s`는 메모리 2GB 서버 기준이라 api, worker, web을 한 개씩만 띄우고 자동 확장(HPA)은 꺼 둬요. 서버를 t3.medium 이상으로 올리면 `kustomization.yaml`의 HPA 삭제 패치를 지워서 다시 켤 수 있어요.
 
-### 3. 클러스터 설정 (한 번만)
+### 4. 클러스터 설정 (한 번만)
 
 ```bash
 git clone https://github.com/cjs1004ounds/Study_With_Me.git
@@ -90,7 +109,7 @@ kubectl -n cert-manager rollout status deploy/cert-manager-webhook
 kubectl apply -f k8s/cluster/cert-issuer.yaml
 ```
 
-### 4. 설정값 채우기
+### 5. 설정값 채우기
 
 ```bash
 cd k8s/overlays/k3s
@@ -104,7 +123,7 @@ nano app.env             # 카카오, 네이버 키
 `app.env`, `datastore.env`는 깃에 올라가지 않아요. 서버에만 두세요.
 도메인은 `site.env`에 이미 `lampling.study`로 들어 있어요.
 
-### 5. 배포
+### 6. 배포
 
 도메인의 DNS A 레코드가 EC2 고정 IP를 가리키고 있어야 인증서가 발급돼요.
 
@@ -114,7 +133,7 @@ kubectl -n study-with-me get pods -w      # 모두 Running이 될 때까지
 kubectl -n study-with-me get certificate  # READY가 True면 HTTPS 준비 끝
 ```
 
-### 6. 새 버전 올리기
+### 7. 새 버전 올리기
 
 main에 머지하면 GitHub Actions가 이미지를 새로 올려요. 서버에서는 다시 시작만 하면 돼요.
 
