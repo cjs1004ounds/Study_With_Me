@@ -39,20 +39,24 @@ export const SOUND_PRESETS: { id: string; label: string; levels: SoundLevels }[]
 
 function createRain(ctx: AudioContext): Channel {
   const output = ctx.createGain()
-  output.gain.value = 1.9
+  output.gain.value = 1.5
 
-  // 쏴아 하고 이어지는 빗소리. 높은 소리를 많이 덜어 내서 귀가 피곤하지 않게 한다.
+  // 쏴아 하고 이어지는 빗소리. 높은 소리는 두 번 걸러서 쨍한 느낌을 없앤다.
   const body = createPinkNoise(ctx)
   const highpass = ctx.createBiquadFilter()
   highpass.type = 'highpass'
-  highpass.frequency.value = 220
+  highpass.frequency.value = 180
   const lowpass = ctx.createBiquadFilter()
   lowpass.type = 'lowpass'
-  lowpass.frequency.value = 3000
+  lowpass.frequency.value = 2200
   lowpass.Q.value = 0.4
+  const soften = ctx.createBiquadFilter()
+  soften.type = 'lowpass'
+  soften.frequency.value = 3800
+  soften.Q.value = 0.5
   const bodyGain = ctx.createGain()
   bodyGain.gain.value = 0.6
-  body.connect(highpass).connect(lowpass).connect(bodyGain).connect(output)
+  body.connect(highpass).connect(lowpass).connect(soften).connect(bodyGain).connect(output)
   // 빗줄기가 굵어졌다 가늘어졌다 하는 흐름
   const swell = createWobble(ctx, bodyGain.gain, 0.5, 0.25)
 
@@ -62,17 +66,17 @@ function createRain(ctx: AudioContext): Channel {
   farLowpass.type = 'lowpass'
   farLowpass.frequency.value = 450
   const farGain = ctx.createGain()
-  farGain.gain.value = 0.3
+  farGain.gain.value = 0.34
   far.connect(farLowpass).connect(farGain).connect(output)
 
   // 창문에 떨어지는 빗방울. 톡톡 하는 낮은 소리로 가끔만 들리게 한다.
   const drops = createCrackle(ctx, {
     minGapMs: 60,
     maxGapMs: 260,
-    frequency: () => 900 + Math.random() * 1500,
+    frequency: () => 700 + Math.random() * 1000,
     q: 3,
     decay: () => 0.02 + Math.random() * 0.03,
-    level: () => 0.04 + Math.random() * 0.1,
+    level: () => 0.03 + Math.random() * 0.07,
   })
   drops.output.connect(output)
 
