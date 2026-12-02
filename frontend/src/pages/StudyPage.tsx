@@ -25,7 +25,6 @@ import { addSession, listSessions, secondsOnDay, streakDays } from '../lib/sessi
 import { DEFAULT_SETTINGS, type StudySettings } from '../lib/studySettings'
 import { syncSessions } from '../lib/sync'
 import { PHASE_LABEL, formatClock, formatDuration, type PhaseEndEvent } from '../lib/timer'
-import '../styles/study.css'
 
 type Panel = 'tasks' | 'sound' | 'settings' | null
 
@@ -198,7 +197,7 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   }, [isRunning, timer, handleStart, fullscreen, sound, togglePanel, pip.supported, togglePip])
 
   return (
-    <div className={`study ${idle ? 'is-idle' : ''} ${isBreak ? 'is-break' : ''}`}>
+    <main className={`study ${idle ? 'is-idle' : ''} ${isBreak ? 'is-break' : ''}`}>
       <SceneVideo
         src={isBreak ? character.breakLoop : character.studyLoop}
         poster={character.poster}
@@ -395,6 +394,6 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
         onContinue={() => setFinishOpen(false)}
         onLeave={() => navigate('/')}
       />
-    </div>
+    </main>
   )
 }
