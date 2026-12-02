@@ -6,12 +6,13 @@ from typing import Protocol
 class LoopSet:
     """루프 생성 단계의 결과물"""
 
-    study_webm: bytes
     study_mp4: bytes
-    break_webm: bytes
     break_mp4: bytes
     poster_jpg: bytes
     icon_png: bytes
+    # webm은 없어도 된다. 투명 영상처럼 mp4 하나로만 만드는 생성기가 있다.
+    study_webm: bytes | None = None
+    break_webm: bytes | None = None
     # 배경을 뺀 캐릭터 이미지(투명 PNG). 공부 화면에서 방 안에 직접 앉힐 때 쓴다.
     # 배경을 깔끔하게 뺄 수 없으면 None이고, 이때는 영상으로만 보여 준다.
     cutout_png: bytes | None = None

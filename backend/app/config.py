@@ -51,9 +51,15 @@ class Settings(BaseSettings):
     gemini_api_key: str | None = None
     gemini_model: str = "gemini-3.5-flash"
     gemini_timeout_sec: float = 60.0
+    # stage 방식에서 무대 그림을 그리는 모델
+    gemini_image_model: str = "gemini-3.1-flash-image"
+    gemini_image_timeout_sec: float = 180.0
+    # 한 번에 그릴 무대 그림 수. 한 장마다 비용이 든다.
+    stage_figure_count: int = 1
 
-    # 이미지, 영상 생성: fake(임시 장면), comfyui(GPU 데스크톱), fal(올린 장면 그림을 외부 API로 영상화)
-    generator: Literal["fake", "comfyui", "fal"] = "fake"
+    # 이미지, 영상 생성: fake(임시 장면), comfyui(GPU 데스크톱), fal(올린 장면 그림을 외부 API로 영상화),
+    # stage(캐릭터 그림을 책상에 앉은 모습으로 그리고, 영상에서 배경을 빼서 방에 앉힘)
+    generator: Literal["fake", "comfyui", "fal", "stage"] = "fake"
     figure_candidates: int = 3
     fake_delay_sec: float = 2.0
     fake_width: int = 1280
@@ -93,12 +99,18 @@ class Settings(BaseSettings):
 
     @property
     def paid_generation(self) -> bool:
-        return self.generator == "fal"
+        return self.generator in ("fal", "stage")
 
     @property
-    def source_kind(self) -> Literal["character", "scene"]:
-        """올리는 그림의 종류. scene이면 캐릭터가 이미 책상에 앉아 있는 가로 그림 한 장을 받는다."""
-        return "scene" if self.generator == "fal" else "character"
+    def source_kind(self) -> Literal["character", "scene", "stage"]:
+        """만드는 방식. 화면의 안내 문구와 올릴 수 있는 그림이 이 값에 따라 달라진다.
+
+        scene: 캐릭터가 이미 책상에 앉아 있는 가로 그림 한 장을 받아서 그대로 영상으로 만든다.
+        stage: 캐릭터 그림을 받아서 책상에 앉은 모습을 새로 그리고, 캐릭터만 움직이게 만든다.
+        """
+        if self.generator == "fal":
+            return "scene"
+        return "stage" if self.generator == "stage" else "character"
 
     @property
     def cors_origin_list(self) -> list[str]:
