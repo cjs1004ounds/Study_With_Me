@@ -21,7 +21,15 @@ def _selected_url(character: Character, asset_type: AssetType, storage: Storage)
     return None
 
 
+def _selected_asset(character: Character, asset_type: AssetType) -> Asset | None:
+    for asset in reversed(character.assets):
+        if asset.type == asset_type and asset.selected:
+            return asset
+    return None
+
+
 def character_summary(character: Character, storage: Storage) -> CharacterSummary:
+    cutout = _selected_asset(character, AssetType.CUTOUT)
     return CharacterSummary(
         id=character.id,
         name=character.name,
@@ -30,6 +38,7 @@ def character_summary(character: Character, storage: Storage) -> CharacterSummar
         icon_url=_selected_url(character, AssetType.ICON, storage),
         poster_url=_selected_url(character, AssetType.POSTER, storage)
         or _selected_url(character, AssetType.SOURCE, storage),
+        cutout=asset_out(cutout, storage) if cutout else None,
         created_at=character.created_at,
     )
 

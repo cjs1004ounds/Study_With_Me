@@ -1,11 +1,24 @@
-import { ArrowLeft, Check, Flag, Keyboard, ListTodo, Maximize, Minimize, Music, PictureInPicture2, Settings2 } from 'lucide-react'
+import {
+  ArrowLeft,
+  Check,
+  Flag,
+  Keyboard,
+  LampDesk,
+  ListTodo,
+  Maximize,
+  Minimize,
+  Music,
+  PictureInPicture2,
+  Settings2,
+} from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import Drawer from '../components/study/Drawer'
 import FinishDialog from '../components/study/FinishDialog'
 import MiniPlayer from '../components/study/MiniPlayer'
-import SceneVideo from '../components/study/SceneVideo'
+import DecorPanel from '../components/room/DecorPanel'
+import StudyScene from '../components/room/StudyScene'
 import SettingsPanel from '../components/study/SettingsPanel'
 import ShortcutHelp from '../components/study/ShortcutHelp'
 import SoundPanel from '../components/study/SoundPanel'
@@ -14,6 +27,7 @@ import TasksPanel from '../components/study/TasksPanel'
 import TimerCard from '../components/study/TimerCard'
 import { usePersistentState } from '../hooks/usePersistentState'
 import { usePipWindow } from '../hooks/usePipWindow'
+import { useRoom } from '../hooks/useRoom'
 import { useFullscreen, useIdle, useWakeLock } from '../hooks/useScreenHelpers'
 import { useSoundEngine } from '../hooks/useSoundEngine'
 import { useStudyTimer } from '../hooks/useStudyTimer'
@@ -21,12 +35,13 @@ import { useTasks } from '../hooks/useTasks'
 import { DEMO_CHARACTER, pickLine, type StudyCharacter } from '../lib/characters'
 import { josa } from '../lib/korean'
 import { restTipAt } from '../lib/restTips'
-import { addSession, listSessions, secondsOnDay, streakDays } from '../lib/sessions'
+import { hasVideo, newlyUnlocked, resolveTime, resolveWeather } from '../lib/room'
+import { addSession, listSessions, secondsOnDay, streakDays, totalSeconds } from '../lib/sessions'
 import { DEFAULT_SETTINGS, type StudySettings } from '../lib/studySettings'
 import { syncSessions } from '../lib/sync'
 import { PHASE_LABEL, formatClock, formatDuration, type PhaseEndEvent } from '../lib/timer'
 
-type Panel = 'tasks' | 'sound' | 'settings' | null
+type Panel = 'tasks' | 'sound' | 'decor' | 'settings' | null
 
 const TASK_DONE_LINES = ['하나 끝냈다! 잘했어.', '좋아, 다음 것도 같이 해 보자.', '착착 해내고 있네.', '방금 거 정말 잘했어.']
 
@@ -49,6 +64,7 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   const [finishOpen, setFinishOpen] = useState(false)
   const [finishLine, setFinishLine] = useState('')
   const [helpOpen, setHelpOpen] = useState(false)
+  const [unlockNews, setUnlockNews] = useState<string[] | null>(null)
 
   const say = useCallback((text: string) => {
     setMessage({ id: Date.now(), text })
@@ -70,6 +86,7 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   const recordFocus = useCallback(
     (event: PhaseEndEvent) => {
       if (event.phase !== 'focus') return
+      const before = totalSeconds(listSessions())
       addSession({
         characterId: character.id,
         startedAt: new Date(event.endedAt - event.elapsedMs).toISOString(),
@@ -77,8 +94,12 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
         focusSeconds: Math.round(event.elapsedMs / 1000),
         completed: event.reason === 'completed',
       })
-      setSessions(listSessions())
+      const after = listSessions()
+      setSessions(after)
       void syncSessions()
+      // 공부 시간이 쌓여서 새 소품이 생기면 캐릭터가 알려 준다.
+      const unlocked = newlyUnlocked(before, totalSeconds(after))
+      if (unlocked.length > 0) setUnlockNews(unlocked.map((item) => item.label))
     },
     [character.id],
   )
@@ -101,6 +122,16 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   )
 
   const timer = useStudyTimer({ config: settings.timer, onPhaseEnd: handlePhaseEnd })
+
+  useEffect(() => {
+    if (!unlockNews) return
+    const names = unlockNews.join(', ')
+    const timeout = window.setTimeout(() => {
+      say(`방에 ${josa(names, '이', '가')} 생겼어! 꾸미기에서 볼 수 있어.`)
+      setUnlockNews(null)
+    }, 4500)
+    return () => window.clearTimeout(timeout)
+  }, [unlockNews, say])
   const { state } = timer
   const isRunning = state.status === 'running'
   const isBreak = state.phase !== 'focus'
@@ -132,6 +163,17 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   const todaySeconds = savedToday + liveFocusSeconds
   const goalSeconds = settings.dailyGoalMinutes * 60
   const goalRatio = Math.min(1, todaySeconds / goalSeconds)
+
+  // 방 장면
+  const roomState = useRoom(totalSeconds(sessions))
+  const { room } = roomState
+  const rainOn = sound.started && !sound.muted && sound.levels.rain > 0.02
+  const sceneTime = resolveTime(room.time, today)
+  const sceneWeather = resolveWeather(room.weather, rainOn)
+  const buddyMode = isBreak ? 'break' : isRunning ? 'focus' : 'idle'
+  const writingProgress = state.phase === 'focus' ? timer.progress : 1
+  const sceneLabel = `${josa(character.name, '이', '가')} ${isBreak ? '쉬고' : '공부하고'} 있는 모습`
+  const toggleLamp = useCallback(() => roomState.update({ lampOn: !room.lampOn }), [roomState, room.lampOn])
 
   useWakeLock(isRunning)
   const idle = useIdle(isRunning && panel === null && !finishOpen && !helpOpen)
@@ -184,6 +226,8 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
       } else if (key === 's') {
         void sound.ensureStarted()
         togglePanel('sound')
+      } else if (key === 'd') {
+        togglePanel('decor')
       } else if (key === 'p' && pip.supported) {
         togglePip()
       } else if (event.key === '?') {
@@ -198,10 +242,17 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
 
   return (
     <main className={`study ${idle ? 'is-idle' : ''} ${isBreak ? 'is-break' : ''}`}>
-      <SceneVideo
-        src={isBreak ? character.breakLoop : character.studyLoop}
-        poster={character.poster}
-        label={`${josa(character.name, '이', '가')} ${isBreak ? '쉬고' : '공부하고'} 있는 모습`}
+      <StudyScene
+        character={character}
+        mode={buddyMode}
+        room={room}
+        time={sceneTime}
+        weather={sceneWeather}
+        decor={roomState.visibleDecor}
+        progress={writingProgress}
+        note={tasks.current?.text}
+        label={sceneLabel}
+        onToggleLamp={toggleLamp}
       />
       <div className="study-vignette" aria-hidden="true" />
 
@@ -244,6 +295,15 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
             title="소리 (S)"
           >
             <Music size={18} />
+          </button>
+          <button
+            type="button"
+            className={`glass-button ${panel === 'decor' ? 'is-active' : ''}`}
+            onClick={() => togglePanel('decor')}
+            aria-label="방 꾸미기"
+            title="방 꾸미기 (D)"
+          >
+            <LampDesk size={18} />
           </button>
           <button
             type="button"
@@ -363,6 +423,16 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
         />
       </Drawer>
 
+      <Drawer title="방 꾸미기" open={panel === 'decor'} onClose={() => setPanel(null)}>
+        <DecorPanel
+          room={room}
+          totalSeconds={totalSeconds(sessions)}
+          canUseRoom={Boolean(character.look)}
+          canUseVideo={Boolean(character.look) && character.id !== 'demo' && hasVideo(character)}
+          onChange={roomState.update}
+        />
+      </Drawer>
+
       <Drawer title="설정" open={panel === 'settings'} onClose={() => setPanel(null)}>
         <SettingsPanel settings={settings} onChange={setSettings} />
       </Drawer>
@@ -372,8 +442,20 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
       {pip.pipWindow && (
         <MiniPlayer
           container={pip.pipWindow.document.body}
-          src={isBreak ? character.breakLoop : character.studyLoop}
-          poster={character.poster}
+          scene={
+            <StudyScene
+              character={character}
+              mode={buddyMode}
+              room={room}
+              time={sceneTime}
+              weather={sceneWeather}
+              decor={roomState.visibleDecor}
+              progress={writingProgress}
+              note={tasks.current?.text}
+              label={sceneLabel}
+              compact
+            />
+          }
           phase={state.phase}
           status={state.status}
           remainingMs={timer.remainingMs}

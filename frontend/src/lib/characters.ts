@@ -1,3 +1,5 @@
+import { TANGERINE, type RoomLook } from './buddy'
+
 export interface VideoSource {
   webm?: string
   mp4?: string
@@ -21,6 +23,10 @@ export interface StudyCharacter {
   breakLoop: VideoSource
   poster?: string
   icon?: string
+  /** 방 장면에 앉힐 모습. 없으면 영상으로만 보여 준다. */
+  look?: RoomLook
+  /** 캐릭터를 만들 때 고른 공부 장소 */
+  theme?: string
   lines: CharacterLines
 }
 
@@ -33,6 +39,8 @@ export const DEMO_CHARACTER: StudyCharacter = {
   breakLoop: { webm: placeholder('break.webm'), mp4: placeholder('break.mp4') },
   poster: placeholder('poster.jpg'),
   icon: placeholder('icon.png'),
+  look: { kind: 'blob', palette: TANGERINE },
+  theme: 'my-room',
   lines: {
     start: ['오늘도 같이 해 보자.', '나도 옆에서 같이 할게.', '천천히, 하나씩 해 보자.'],
     rest: ['여기까지 잘했어. 잠깐 쉬자.', '물 한 잔 마시고 오자.', '어깨 한 번 쭉 펴 볼까?'],

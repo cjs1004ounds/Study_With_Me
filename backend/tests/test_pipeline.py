@@ -44,6 +44,8 @@ def test_full_generation_flow(client, headers, character_id):
 
     body = client.post(f"/api/characters/{character_id}/approve", headers=headers).json()
     assert body["status"] == "ready"
+    listed = client.get("/api/characters", headers=headers).json()
+    assert listed[0]["cutout"]["meta"]["style"] == "blob"
     assert [job["status"] for job in body["jobs"]] == ["done", "done", "done"]
 
 

@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import CharacterCard from '../components/character/CharacterCard'
 import { useApiStatus } from '../hooks/useApiStatus'
 import { api, type CharacterSummary } from '../lib/api'
+import { lookFromCutout } from '../lib/characterAssets'
 import { DEMO_CHARACTER } from '../lib/characters'
 import { listSessions, secondsOnDay, streakDays } from '../lib/sessions'
 import { syncSessions } from '../lib/sync'
@@ -77,6 +78,7 @@ export default function HomePage() {
           to="/study"
           name={DEMO_CHARACTER.name}
           image={DEMO_CHARACTER.poster}
+          look={DEMO_CHARACTER.look}
           caption="기본 캐릭터"
           status="ready"
         />
@@ -87,6 +89,7 @@ export default function HomePage() {
             manageTo={`/characters/${character.id}`}
             name={character.name}
             image={character.poster_url ?? undefined}
+            look={lookFromCutout(character.cutout)}
             status={character.status}
           />
         ))}

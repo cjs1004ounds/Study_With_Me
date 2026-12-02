@@ -1,14 +1,13 @@
 import { Pause, Play } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
-import type { VideoSource } from '../../lib/characters'
 import { PHASE_LABEL, formatClock, type Phase, type TimerStatus } from '../../lib/timer'
-import SeamlessLoop from './SeamlessLoop'
 
 interface Props {
   container: HTMLElement
-  src: VideoSource
-  poster?: string
+  /** 공부 화면과 같은 장면을 작게 보여 준다. */
+  scene: ReactNode
   phase: Phase
   status: TimerStatus
   remainingMs: number
@@ -20,8 +19,7 @@ interface Props {
 /** 작은 창에 띄우는 캐릭터와 타이머 */
 export default function MiniPlayer({
   container,
-  src,
-  poster,
+  scene,
   phase,
   status,
   remainingMs,
@@ -31,7 +29,7 @@ export default function MiniPlayer({
 }: Props) {
   return createPortal(
     <div className={`pip ${phase !== 'focus' ? 'is-break' : ''}`}>
-      <SeamlessLoop src={src} poster={poster} className="pip-video" />
+      <div className="pip-scene">{scene}</div>
       <div className="pip-overlay">
         <div className="pip-info">
           <span className="pip-phase">{PHASE_LABEL[phase]}</span>

@@ -13,6 +13,7 @@ export default function ShortcutHelp({ open, pipSupported, onClose }: Props) {
     ['Space', '시작 / 일시정지'],
     ['T', '할 일 열기'],
     ['S', '소리 열기'],
+    ['D', '방 꾸미기'],
     ['F', '전체화면'],
     ['M', '소리 끄기 / 켜기'],
     ...(pipSupported ? [['P', '작은 창으로 띄우기']] : []),
