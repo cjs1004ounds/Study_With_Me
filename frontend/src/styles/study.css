@@ -1670,3 +1670,7 @@
     animation: none;
   }
 }
+
+.dialog:focus {
+  outline: none;
+}

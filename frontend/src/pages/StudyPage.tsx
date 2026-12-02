@@ -281,6 +281,11 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
       const target = event.target as HTMLElement | null
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
+      // 마치기 창이 떠 있으면 뒤의 화면은 움직이지 않는다. Esc는 조금 더 하기와 같다.
+      if (finishOpen) {
+        if (event.key === 'Escape') setFinishOpen(false)
+        return
+      }
 
       const key = event.key.toLowerCase()
       if (event.code === 'Space') {
@@ -310,7 +315,7 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isRunning, timer, handleStart, fullscreen, sound, togglePanel, pip.supported, togglePip])
+  }, [isRunning, timer, handleStart, fullscreen, sound, togglePanel, pip.supported, togglePip, finishOpen])
 
   return (
     <main className={`study ${idle ? 'is-idle' : ''} ${isBreak ? 'is-break' : ''}`}>
