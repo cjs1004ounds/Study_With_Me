@@ -34,10 +34,10 @@ def normalize_upload(raw: bytes, max_bytes: int) -> NormalizedImage:
             probe.verify()
         image = Image.open(BytesIO(raw))
     except (UnidentifiedImageError, OSError) as exc:
-        raise InvalidImage("이미지 파일을 읽을 수 없습니다.") from exc
+        raise InvalidImage("이미지 파일을 읽을 수 없어요.") from exc
 
     if image.format not in ALLOWED_FORMATS:
-        raise InvalidImage("PNG, JPG, WEBP 이미지만 올릴 수 있습니다.")
+        raise InvalidImage("PNG, JPG, WEBP 이미지만 올릴 수 있어요.")
 
     image = ImageOps.exif_transpose(image)
     if image.mode not in ("RGB", "RGBA"):

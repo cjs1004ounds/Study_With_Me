@@ -73,7 +73,7 @@ export default function CharacterPage() {
     })
 
   const remove = async () => {
-    if (!window.confirm('이 캐릭터를 삭제할까요? 만든 이미지와 영상도 함께 지워집니다.')) return
+    if (!window.confirm('이 캐릭터를 삭제할까요? 만든 이미지와 영상도 함께 지워져요.')) return
     try {
       await api.deleteCharacter(characterId)
       navigate('/')

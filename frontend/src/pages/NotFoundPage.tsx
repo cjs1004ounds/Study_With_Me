@@ -2,11 +2,18 @@ import { Link } from 'react-router-dom'
 
 export default function NotFoundPage() {
   return (
-    <section className="page">
-      <h1>페이지를 찾을 수 없습니다</h1>
-      <p>
-        <Link to="/">처음으로 돌아가기</Link>
-      </p>
+    <section className="page not-found">
+      <img className="not-found-icon" src="/placeholder/icon.png" alt="" width={96} height={96} />
+      <h1>찾는 페이지가 없어요</h1>
+      <p className="muted">주소가 바뀌었거나 지워진 페이지예요.</p>
+      <div className="not-found-actions">
+        <Link to="/" className="button-secondary">
+          내 캐릭터로
+        </Link>
+        <Link to="/study" className="button-primary">
+          바로 공부하기
+        </Link>
+      </div>
     </section>
   )
 }

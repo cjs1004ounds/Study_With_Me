@@ -15,7 +15,7 @@ def get_client_id(x_client_id: Annotated[str | None, Header()] = None) -> str:
     if x_client_id is None:
         return "local"
     if not _CLIENT_ID.match(x_client_id):
-        raise HTTPException(status_code=400, detail="잘못된 클라이언트 id입니다.")
+        raise HTTPException(status_code=400, detail="클라이언트 id가 올바르지 않아요.")
     return x_client_id
 
 

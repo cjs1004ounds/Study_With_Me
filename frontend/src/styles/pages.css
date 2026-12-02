@@ -146,14 +146,23 @@
 .character-card-media {
   position: relative;
   aspect-ratio: 16 / 10;
+  overflow: hidden;
   background: var(--surface-strong);
 }
 
 .character-card-media img,
 .character-card-empty {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* 아직 완성 전이라 원본 이미지를 보여 줄 때는 잘리지 않게 */
+.character-card-media.is-source img {
+  padding: 14px;
+  object-fit: contain;
 }
 
 .character-card-body {
@@ -915,7 +924,7 @@
 
 .character-bars li {
   display: grid;
-  grid-template-columns: 80px 1fr auto;
+  grid-template-columns: 80px 1fr 84px;
   align-items: center;
   gap: 10px;
   font-size: 14px;
@@ -945,6 +954,8 @@
 .character-bars-value {
   color: var(--text-muted);
   font-size: 13px;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .recent-list {
@@ -989,10 +1000,66 @@
   }
 
   .recent-list li {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      'date date duration'
+      'time character character';
+    row-gap: 2px;
+    column-gap: 10px;
   }
 
-  .recent-list li .muted {
+  .recent-date {
+    grid-area: date;
+  }
+
+  .recent-time {
+    grid-area: time;
+    font-size: 13px;
+  }
+
+  .recent-character {
+    grid-area: character;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .recent-duration {
+    grid-area: duration;
+  }
+}
+
+.bar-value-short {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .bar-value-full {
     display: none;
   }
+
+  .bar-value-short {
+    display: inline;
+  }
+}
+
+/* 없는 페이지 */
+.not-found {
+  align-items: center;
+  padding: 72px 0;
+  text-align: center;
+}
+
+.not-found h1 {
+  margin: 8px 0 0;
+}
+
+.not-found-icon {
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+
+.not-found-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
 }

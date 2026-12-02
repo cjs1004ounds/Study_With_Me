@@ -47,10 +47,10 @@ def _run(db: Session, job_id: str) -> None:
         elif job.step == "loops":
             _loops(db, character)
         else:
-            raise GenerationError(f"알 수 없는 작업 단계입니다: {job.step}")
+            raise GenerationError(f"알 수 없는 작업 단계예요: {job.step}")
     except Exception as exc:  # noqa: BLE001  어떤 실패든 작업 상태에 남겨야 한다.
         db.rollback()
-        message = str(exc) if isinstance(exc, GenerationError) else "생성 중 문제가 생겼습니다. 다시 시도해 주세요."
+        message = str(exc) if isinstance(exc, GenerationError) else "생성 중 문제가 생겼어요. 다시 시도해 주세요."
         if not isinstance(exc, GenerationError):
             logger.error("generation job %s failed\n%s", job_id, traceback.format_exc())
         job = db.get(GenerationJob, job_id)

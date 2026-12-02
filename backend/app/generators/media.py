@@ -14,9 +14,9 @@ def _run(args: list[str]) -> None:
     try:
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *args], check=True, capture_output=True)
     except FileNotFoundError as exc:
-        raise GenerationError("서버에 ffmpeg가 설치되어 있지 않습니다.") from exc
+        raise GenerationError("서버에 ffmpeg가 설치되어 있지 않아요.") from exc
     except subprocess.CalledProcessError as exc:
-        raise GenerationError("영상 변환에 실패했습니다.") from exc
+        raise GenerationError("영상 변환에 실패했어요.") from exc
 
 
 def make_seamless(src: Path, dst: Path, fade_seconds: float = 0.4) -> None:

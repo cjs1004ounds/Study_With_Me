@@ -48,7 +48,7 @@ export default function TimerCard({
         )}
         <div className="timer-card-title">
           <span className="timer-card-phase">{PHASE_LABEL[phase]}</span>
-          <span className="timer-card-cycle" aria-label={`${cycleSize}번 중 ${doneInCycle}번 완료`}>
+          <span className="timer-card-cycle" role="img" aria-label={`${cycleSize}번 중 ${doneInCycle}번 완료`}>
             {Array.from({ length: cycleSize }, (_, index) => (
               <span key={index} className={`cycle-dot ${index < doneInCycle ? 'is-done' : ''}`} />
             ))}
@@ -60,7 +60,7 @@ export default function TimerCard({
         {formatClock(remainingMs)}
       </p>
 
-      <div className="timer-card-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+      <div className="timer-card-progress" role="progressbar" aria-label="이번 구간 진행" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
         <span style={{ transform: `scaleX(${progress})` }} />
       </div>
 

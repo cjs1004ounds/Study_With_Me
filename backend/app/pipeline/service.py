@@ -48,9 +48,9 @@ def _clear_outputs(db: Session, character: Character, step: str, storage: Storag
 
 def start_step(db: Session, character: Character, step: str, storage: Storage) -> GenerationJob:
     if step not in ALLOWED_FROM:
-        raise HTTPException(status_code=400, detail="알 수 없는 단계입니다.")
+        raise HTTPException(status_code=400, detail="알 수 없는 단계예요.")
     if character.status not in ALLOWED_FROM[step]:
-        raise _conflict("지금은 이 단계를 실행할 수 없습니다.")
+        raise _conflict("지금은 이 단계를 실행할 수 없어요.")
     if step == "loops" and not any(a.type == AssetType.FIGURE and a.selected for a in character.assets):
         raise _conflict("먼저 피규어 이미지를 골라 주세요.")
     if step in ("figure", "loops") and not character.profile:
@@ -70,17 +70,17 @@ def start_step(db: Session, character: Character, step: str, storage: Storage) -
 
 def update_profile(db: Session, character: Character, profile: CharacterProfile) -> None:
     if character.status not in {S.REVIEW_PROFILE, S.PICK_FIGURE, S.REVIEW_LOOPS, S.READY}:
-        raise _conflict("분석이 끝난 뒤에 프로필을 수정할 수 있습니다.")
+        raise _conflict("분석이 끝난 뒤에 프로필을 수정할 수 있어요.")
     character.profile = profile.model_dump()
     db.commit()
 
 
 def select_figure(db: Session, character: Character, asset_id: str) -> None:
     if character.status not in {S.PICK_FIGURE, S.REVIEW_LOOPS, S.READY}:
-        raise _conflict("지금은 피규어를 고를 수 없습니다.")
+        raise _conflict("지금은 피규어를 고를 수 없어요.")
     figures = [asset for asset in character.assets if asset.type == AssetType.FIGURE]
     if asset_id not in {asset.id for asset in figures}:
-        raise HTTPException(status_code=404, detail="피규어 이미지를 찾을 수 없습니다.")
+        raise HTTPException(status_code=404, detail="피규어 이미지를 찾을 수 없어요.")
     for asset in figures:
         asset.selected = asset.id == asset_id
     db.commit()
@@ -88,14 +88,14 @@ def select_figure(db: Session, character: Character, asset_id: str) -> None:
 
 def approve(db: Session, character: Character) -> None:
     if character.status not in {S.REVIEW_LOOPS, S.READY}:
-        raise _conflict("루프 영상을 확인한 뒤에 완료할 수 있습니다.")
+        raise _conflict("루프 영상을 확인한 뒤에 완료할 수 있어요.")
     character.status = S.READY
     db.commit()
 
 
 def retry(db: Session, character: Character, storage: Storage) -> GenerationJob:
     if character.status != S.FAILED:
-        raise _conflict("실패한 작업만 다시 시도할 수 있습니다.")
+        raise _conflict("실패한 작업만 다시 시도할 수 있어요.")
     failed = next((job for job in reversed(character.jobs) if job.status == "failed"), None)
     step = failed.step if failed else "analyze"
     return start_step(db, character, step, storage)
