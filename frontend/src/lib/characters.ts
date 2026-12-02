@@ -1,4 +1,5 @@
 import { TANGERINE, type RoomLook } from './buddy'
+import { josa } from './korean'
 
 export interface VideoSource {
   webm?: string
@@ -61,6 +62,19 @@ export function speaksPolitely(lines: CharacterLines): boolean {
   if (all.length === 0) return false
   const polite = all.filter((line) => POLITE_ENDING.test(line.trim())).length
   return polite * 2 > all.length
+}
+
+/** 공부 시간이 쌓여서 방에 새 소품이 생겼다고 알리는 말 */
+export function unlockLine(lines: CharacterLines, names: string[]): string {
+  const news = josa(names.join(', '), '이', '가')
+  return speaksPolitely(lines)
+    ? `방에 ${news} 생겼어요! 꾸미기에서 볼 수 있어요.`
+    : `방에 ${news} 생겼어! 꾸미기에서 볼 수 있어.`
+}
+
+/** 오늘 목표 시간을 채웠을 때 하는 말 */
+export function goalLine(lines: CharacterLines): string {
+  return speaksPolitely(lines) ? '오늘 목표를 다 채웠어요! 정말 잘했어요.' : '오늘 목표 다 채웠어! 진짜 잘했어.'
 }
 
 export function pickLine(lines: string[]): string {
