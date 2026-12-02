@@ -53,6 +53,11 @@ server {
         try_files $uri =404;
     }
 
+    location = /manifest.webmanifest {
+        default_type application/manifest+json;
+        add_header Cache-Control "no-cache";
+    }
+
     location /placeholder/ {
         expires 30d;
         try_files $uri =404;
