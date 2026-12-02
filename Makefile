@@ -2,7 +2,7 @@
 
 COMPOSE_PROD = docker compose -f docker-compose.prod.yml --env-file .env.production
 
-.PHONY: help install dev-api dev-web test lint format migrate migration up down prod-up prod-down prod-logs prod-migrate k8s-images k8s-local k8s-check k3s-deploy
+.PHONY: help install dev-api dev-web test lint format qa migrate migration up down prod-up prod-down prod-logs prod-migrate k8s-images k8s-local k8s-check k3s-deploy
 
 help:
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -51,6 +51,10 @@ prod-logs: ## 운영 구성 로그 보기
 
 prod-migrate: ## 운영 DB 마이그레이션만 다시 실행
 	$(COMPOSE_PROD) run --rm migrate
+
+qa: ## 주요 화면을 브라우저로 한 바퀴 돌면서 문제 찾기 (넓은 화면, 휴대폰)
+	python scripts/qa/walkthrough.py --tag desktop --width 1440 --height 900
+	python scripts/qa/walkthrough.py --tag phone --width 390 --height 844
 
 k8s-images: ## 쿠버네티스 로컬 배포용 이미지 빌드
 	docker build -t study-with-me-api:dev backend

@@ -48,3 +48,6 @@ k8s/overlays/*/secrets.env
 k8s/overlays/*/*.env
 !k8s/overlays/*/*.env.example
 !k8s/overlays/k3s/site.env
+
+# QA 결과 (make qa)
+qa-out/
