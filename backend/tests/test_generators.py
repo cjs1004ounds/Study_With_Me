@@ -1,3 +1,5 @@
+import shutil
+import subprocess
 from io import BytesIO
 
 import pytest
@@ -87,3 +89,37 @@ def test_color_name_reads_main_hue():
     assert color_name("#f5a04a") == "주황빛"
     assert color_name("#8a5a3a") == "갈색"
     assert color_name("#888888") == "회색"
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg가 없으면 건너뛴다")
+def test_transcode_fills_frames_up_to_30fps(tmp_path):
+    from app.generators.media import transcode
+
+    source = tmp_path / "in.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc=size=320x180:rate=16",
+            "-t",
+            "1",
+            "-pix_fmt",
+            "yuv420p",
+            str(source),
+        ],
+        check=True,
+    )
+    webm, mp4 = transcode(source, tmp_path / "out", width=320)
+
+    probe = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "stream=r_frame_rate", "-of", "csv=p=0", str(tmp_path / "out.mp4")],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert webm and mp4
+    assert probe.stdout.strip() == "30/1"

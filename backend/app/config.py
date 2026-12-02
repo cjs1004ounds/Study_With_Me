@@ -53,8 +53,8 @@ class Settings(BaseSettings):
     figure_candidates: int = 3
     fake_delay_sec: float = 2.0
     fake_width: int = 1280
-    fake_fps: int = 24
-    fake_seconds: float = 4
+    fake_fps: int = 30
+    fake_seconds: float = 6
     comfyui_url: str = "http://localhost:8188"
     comfyui_timeout_sec: int = 1800
     comfyui_figure_workflow: Path = BASE_DIR / "app" / "generators" / "workflows" / "figure.json"

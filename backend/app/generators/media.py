@@ -52,9 +52,12 @@ def make_seamless(src: Path, dst: Path, fade_seconds: float = 0.4) -> None:
     )
 
 
-def transcode(src: Path, out_base: Path, width: int = 1280) -> tuple[bytes, bytes]:
-    """웹에서 재생하기 좋은 webm, mp4 두 가지로 만든다."""
-    scale = f"scale={width}:-2:flags=lanczos"
+def transcode(src: Path, out_base: Path, width: int = 1280, fps: int = 30) -> tuple[bytes, bytes]:
+    """웹에서 재생하기 좋은 webm, mp4 두 가지로 만든다.
+
+    영상 생성 모델은 보통 16~24fps로 만들기 때문에, 움직임을 보고 중간 프레임을 채워 30fps로 맞춘다.
+    """
+    scale = f"minterpolate=fps={fps}:mi_mode=mci:mc_mode=aobmc:vsbmc=1,scale={width}:-2:flags=lanczos"
     webm, mp4 = out_base.with_suffix(".webm"), out_base.with_suffix(".mp4")
     _run(
         [
@@ -67,7 +70,7 @@ def transcode(src: Path, out_base: Path, width: int = 1280) -> tuple[bytes, byte
             "-b:v",
             "0",
             "-crf",
-            "34",
+            "30",
             "-pix_fmt",
             "yuv420p",
             "-an",
@@ -85,7 +88,7 @@ def transcode(src: Path, out_base: Path, width: int = 1280) -> tuple[bytes, byte
             "-preset",
             "veryfast",
             "-crf",
-            "24",
+            "21",
             "-pix_fmt",
             "yuv420p",
             "-movflags",

@@ -326,7 +326,7 @@ def encode_frames(frames_dir: Path, fps: int, out_base: Path) -> tuple[Path, Pat
     common = ["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(fps), "-i", pattern]
     webm, mp4 = out_base.with_suffix(".webm"), out_base.with_suffix(".mp4")
     subprocess.run(
-        [*common, "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "36", "-pix_fmt", "yuv420p", "-an", str(webm)],
+        [*common, "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "30", "-pix_fmt", "yuv420p", "-an", str(webm)],
         check=True,
     )
     subprocess.run(
@@ -337,7 +337,7 @@ def encode_frames(frames_dir: Path, fps: int, out_base: Path) -> tuple[Path, Pat
             "-preset",
             "veryfast",
             "-crf",
-            "26",
+            "21",
             "-pix_fmt",
             "yuv420p",
             "-movflags",
