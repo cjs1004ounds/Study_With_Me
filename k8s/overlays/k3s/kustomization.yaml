@@ -80,7 +80,9 @@ replacements:
           index: 2
 
 patches:
-  # 서버 한 대라서 한 개씩 띄우고, 바쁠 때만 두 개까지 늘린다.
+  # 메모리 2GB 서버(t3.small) 기준이라 api, worker, web을 한 개씩만 띄운다.
+  # 서버 한 대에서는 파드를 늘려도 CPU가 같아서 자동 확장(HPA)은 뺀다.
+  # t3.medium 이상으로 올리면 아래 HPA 삭제 패치를 지워서 다시 켤 수 있다.
   - target:
       kind: Deployment
       name: (api|web)
@@ -91,12 +93,37 @@ patches:
   - target:
       kind: HorizontalPodAutoscaler
     patch: |-
+      $patch: delete
+      apiVersion: autoscaling/v2
+      kind: HorizontalPodAutoscaler
+      metadata:
+        name: unused
+  # 영상 한 편을 만들 때 워커 본체 약 100MB, ffmpeg 최대 약 215MB를 쓴다.
+  # 상한을 넘으면 서버 전체가 아니라 워커만 다시 시작된다.
+  - target:
+      kind: Deployment
+      name: worker
+    patch: |-
       - op: replace
-        path: /spec/minReplicas
-        value: 1
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            memory: 768Mi
+  - target:
+      kind: Deployment
+      name: api
+    patch: |-
       - op: replace
-        path: /spec/maxReplicas
-        value: 2
+        path: /spec/template/spec/containers/0/resources
+        value:
+          requests:
+            cpu: 100m
+            memory: 192Mi
+          limits:
+            memory: 384Mi
   # 노드가 하나뿐이라 PodDisruptionBudget은 서버 점검만 막으므로 뺀다.
   - target:
       kind: PodDisruptionBudget
