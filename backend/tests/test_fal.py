@@ -98,9 +98,13 @@ def test_download_does_not_send_api_key():
     ("fail", "expected"),
     [
         ({"submit": 401}, "API 키"),
+        ({"submit": 403}, "API 키"),
         ({"submit": 402}, "크레딧"),
         ({"submit": 500}, "오류"),
-        ({"result": 422}, "다른 그림"),
+        ({"result": 422}, "거절"),
+        # 작업이 등록된 뒤의 403은 키 문제가 아니다.
+        ({"result": 403}, "거절"),
+        ({"result": 500}, "오류"),
     ],
 )
 def test_errors_become_readable_messages(fail, expected):
@@ -109,6 +113,41 @@ def test_errors_become_readable_messages(fail, expected):
 
     with pytest.raises(GenerationError, match=expected):
         client.run(MODEL, {"prompt": "hi"}, poll_sec=0)
+
+
+def test_locked_account_is_reported_as_missing_credit():
+    """잔액이 바닥나면 fal은 402가 아니라 403과 함께 계정이 잠겼다고 알려 준다."""
+
+    def server(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, json={"status_url": STATUS_URL, "response_url": RESPONSE_URL})
+        if str(request.url) == STATUS_URL:
+            return httpx.Response(200, json={"status": "COMPLETED"})
+        detail = "User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing."
+        return httpx.Response(403, json={"detail": detail})
+
+    client = FalClient("test-key", timeout_sec=5, transport=httpx.MockTransport(server))
+
+    with pytest.raises(GenerationError, match="크레딧"):
+        client.run(MODEL, {"prompt": "hi"}, poll_sec=0)
+
+
+def test_safety_rejection_is_explained(caplog):
+    def server(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, json={"status_url": STATUS_URL, "response_url": RESPONSE_URL})
+        if str(request.url) == STATUS_URL:
+            return httpx.Response(200, json={"status": "COMPLETED"})
+        return httpx.Response(403, json={"detail": [{"type": "content_policy_violation", "msg": "flagged"}]})
+
+    client = FalClient("secret-key", timeout_sec=5, transport=httpx.MockTransport(server))
+
+    with caplog.at_level("WARNING"), pytest.raises(GenerationError, match="안전 검사"):
+        client.run(MODEL, {"prompt": "hi"}, poll_sec=0)
+
+    # 원인을 확인할 수 있게 받은 내용을 남기되, 키는 남기지 않는다.
+    assert "content_policy_violation" in caplog.text
+    assert "secret-key" not in caplog.text
 
 
 def test_run_gives_up_after_timeout():
@@ -169,6 +208,38 @@ def test_loops_have_no_audio(tiny_mp4, tmp_path):
         check=True,
     ).stdout.split()
     assert streams == ["video"]
+
+
+def test_failed_break_clip_keeps_the_paid_study_clip(tiny_mp4):
+    """두 번째 영상이 실패해도 이미 만든 공부 영상은 버리지 않는다."""
+    calls = {"submit": 0}
+
+    def server(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if url == VIDEO_URL:
+            return httpx.Response(200, content=tiny_mp4)
+        if request.method == "POST":
+            calls["submit"] += 1
+            return httpx.Response(200, json={"status_url": STATUS_URL, "response_url": RESPONSE_URL})
+        if url == STATUS_URL:
+            return httpx.Response(200, json={"status": "COMPLETED"})
+        if calls["submit"] == 1:
+            return httpx.Response(200, json={"video": {"url": VIDEO_URL}})
+        return httpx.Response(403, json={"detail": "forbidden"})
+
+    client = FalClient("test-key", timeout_sec=5, transport=httpx.MockTransport(server))
+    loops = FalGenerator(client, MODEL, poll_sec=0).make_loops(scene_png(), {}, "my-room")
+
+    assert calls["submit"] == 2
+    assert loops.study_mp4 and loops.poster_jpg
+    assert loops.break_mp4 == loops.study_mp4 and loops.break_webm == loops.study_webm
+
+
+def test_failed_study_clip_fails_the_job():
+    generator = make_generator(FakeFal(statuses=("COMPLETED",), fail={"result": 403}))
+
+    with pytest.raises(GenerationError, match="거절"):
+        generator.make_loops(scene_png(), {}, "my-room")
 
 
 def test_missing_video_in_result_is_reported():
