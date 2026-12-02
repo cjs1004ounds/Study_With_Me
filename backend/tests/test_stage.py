@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 from app.generators.base import GenerationError
 from app.generators.fal import FalClient
 from app.generators.gemini import GeminiClient, GeminiPainter
-from app.generators.stage import STAGE_SIZE, fit_stage, is_stage_picture, key_clip, stage_template
+from app.generators.stage import STAGE_SIZE, fit_stage, is_stage_picture, key_clip, key_frame, stage_template
 from app.generators.stage_generator import MOTIONS, StageGenerator
 from tests.test_fal import MODEL, FakeFal
 
@@ -21,16 +21,16 @@ GREEN, MAGENTA = (8, 226, 12), (238, 8, 152)
 SKIN, NAVY, HAIR = (250, 225, 205), (60, 66, 120), (232, 196, 110)
 
 
-def stage_frame(shift: int = 0) -> Image.Image:
+def stage_frame(shift: int = 0, green=GREEN, magenta=MAGENTA) -> Image.Image:
     """초록 배경, 테두리가 있는 자홍 책상, 그 뒤에 앉은 캐릭터 한 장면"""
-    image = Image.new("RGB", (W, H), GREEN)
+    image = Image.new("RGB", (W, H), green)
     draw = ImageDraw.Draw(image)
     # 책상 뒤로 넘어가는 머리카락과 몸
     draw.ellipse([230, 60, 410, 330], fill=HAIR, outline=(20, 20, 20), width=3)
     draw.ellipse([262, 150, 378, 330], fill=NAVY, outline=(20, 20, 20), width=3)
     draw.ellipse([268 + shift, 70, 372 + shift, 170], fill=SKIN, outline=(20, 20, 20), width=3)
     # 책상: 윗면, 그림자 띠, 검은 테두리
-    draw.rectangle([90, DESK_TOP, 550, H], fill=MAGENTA, outline=(15, 15, 15), width=3)
+    draw.rectangle([90, DESK_TOP, 550, H], fill=magenta, outline=(15, 15, 15), width=3)
     draw.rectangle([92, DESK_TOP + 22, 548, DESK_TOP + 30], fill=(150, 6, 96))
     draw.line([90, DESK_TOP + 21, 550, DESK_TOP + 21], fill=(15, 15, 15), width=3)
     # 책상 위에 올린 두 손
@@ -134,6 +134,30 @@ def test_key_clip_keeps_only_the_character(stage_mp4, tmp_path):
     # 책상 테두리의 검은 선도 남지 않는다. (손에서 떨어진 곳)
     lx, ly = at(250, DESK_TOP + 1)
     assert matte[ly, lx] < 25
+
+
+@pytest.mark.parametrize(
+    ("green", "magenta"),
+    [
+        ((8, 226, 12), (238, 8, 152)),
+        # 그림 모델이 실제로 칠한 색. 더 어둡고 덜 선명하다.
+        ((40, 205, 53), (209, 31, 166)),
+        ((70, 190, 80), (190, 50, 160)),
+        ((0, 255, 0), (255, 0, 255)),
+    ],
+)
+def test_background_is_fully_removed_whatever_its_exact_color(green, magenta):
+    frame = np.asarray(stage_frame(green=green, magenta=magenta))
+
+    color, alpha, edge = key_frame(frame)
+
+    # 책상 윗줄에는 검은 테두리가 있어서 자홍색은 몇 줄 아래에서 시작한다.
+    assert abs(edge - DESK_TOP) <= 4
+    # 배경과 책상 한가운데는 완전히 투명해야 한다. 조금이라도 남으면 화면에 색이 옅게 비친다.
+    assert alpha[20, 20] == 0 and alpha[150, 600] == 0
+    assert alpha[DESK_TOP + 60, 320] == 0
+    # 얼굴과 몸은 그대로 남는다.
+    assert alpha[120, 320] == 1 and alpha[220, 320] == 1
 
 
 def test_first_frame_is_a_transparent_picture(stage_mp4, tmp_path):

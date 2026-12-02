@@ -29,10 +29,13 @@ MAGENTA = (255, 0, 255)
 # 책상이 그림 아래쪽에서 차지하는 높이
 DESK_SHARE = 0.22
 
-# 초록이 다른 색보다 이만큼 강하면 배경으로 본다. LO보다 약하면 캐릭터, HI보다 강하면 완전히 배경.
-GREEN_LO, GREEN_HI = 60, 160
+# 초록(또는 자홍)이 다른 색보다 얼마나 강한지로 배경을 가린다.
+# 그림마다 칠해진 색이 조금씩 달라서, 실제 배경의 세기를 재고 그 비율로 기준을 잡는다.
+# LO보다 약하면 캐릭터, HI보다 강하면 완전히 배경이고 그 사이는 가장자리다.
+GREEN_SEED = 70
+GREEN_LO, GREEN_HI = 0.28, 0.72
 MAGENTA_SEED = 45
-MAGENTA_LO, MAGENTA_HI = 20, 70
+MAGENTA_LO, MAGENTA_HI = 0.09, 0.3
 
 _BALL = ndimage.generate_binary_structure(2, 2)
 _yy, _xx = np.mgrid[-3:4, -3:4]
@@ -126,9 +129,15 @@ def key_frame(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, int | None]:
         big = [index + 1 for index, size in enumerate(sizes) if size > 0.01 * width * height]
         desk = np.isin(labels, big)
 
+    # 이 그림에서 배경과 책상이 실제로 얼마나 진한지
+    background = greenness[greenness > GREEN_SEED]
+    green_level = float(np.median(background)) if background.size else 200.0
+    desk_level = float(np.median(magentaness[desk])) if desk.any() else 200.0
+
     near_desk = ndimage.binary_dilation(desk, _BALL, iterations=4)
-    alpha = _ramp(greenness, GREEN_LO, GREEN_HI)
-    alpha = np.where(near_desk, np.minimum(alpha, _ramp(magentaness, MAGENTA_LO, MAGENTA_HI)), alpha)
+    alpha = _ramp(greenness, max(25.0, green_level * GREEN_LO), max(60.0, green_level * GREEN_HI))
+    desk_alpha = _ramp(magentaness, max(10.0, desk_level * MAGENTA_LO), max(30.0, desk_level * MAGENTA_HI))
+    alpha = np.where(near_desk, np.minimum(alpha, desk_alpha), alpha)
 
     # 책상에 그려진 검은 테두리 선: 어두운데 주변에 캐릭터 색이 없으면 지운다. 손의 테두리는 살색 옆이라 남는다.
     dark = (r + g + b) < 210
