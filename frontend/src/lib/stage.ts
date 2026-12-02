@@ -14,8 +14,15 @@ export const DESK_EDGE_Y = 640
 export const SEAT_CENTER_X = 800
 /** 책상선에서 머리 꼭대기까지의 높이. 어떤 캐릭터든 이 높이로 앉힌다. */
 export const SIT_HEIGHT = 413
-/** 캐릭터의 손이 책상 끝에 놓이므로 공책을 그만큼 캐릭터 쪽으로 당긴다. */
-export const NOTEBOOK_SHIFT = 26
+/**
+ * 캐릭터를 책상선보다 이만큼 아래로 내려 앉힌다.
+ * 손이 책상 끝에 걸쳐 있으면 종이가 아니라 책상에 쓰는 것처럼 보여서, 팔과 손이 공책 위에 놓이도록 내린다.
+ * 손이 아닌 몸과 머리카락은 방의 책상선에서 가려서 책상 뒤에 있는 것처럼 보이게 한다. (StageVideo)
+ * 움직이지 않는 그림은 손만 골라낼 수 없어서 내리지 않는다.
+ */
+export const SEAT_DROP = 20
+/** 손이 종이 위에 놓이도록 공책을 책상 끝까지 캐릭터 쪽으로 당긴다. */
+export const NOTEBOOK_SHIFT = 32
 
 export interface Box {
   left: number
@@ -30,11 +37,11 @@ export function stageScale(study: StageClip): number {
   return Math.min(1.6, Math.max(0.3, SIT_HEIGHT / study.edge))
 }
 
-/** 영상이 방에서 차지하는 자리 (방 좌표) */
-export function stageBox(clip: StageClip, scale: number): Box {
+/** 영상이 방에서 차지하는 자리 (방 좌표). drop만큼 책상선보다 아래로 내려 앉힌다. */
+export function stageBox(clip: StageClip, scale: number, drop = 0): Box {
   return {
     left: SEAT_CENTER_X - clip.centerX * scale,
-    top: DESK_EDGE_Y - clip.edge * scale,
+    top: DESK_EDGE_Y + drop - clip.edge * scale,
     width: clip.width * scale,
     height: clip.height * scale,
   }

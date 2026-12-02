@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import type { BuddyMode, RoomLook } from '../../lib/buddy'
-import { DESK_EDGE_Y, ROOM_H, ROOM_W, boxStyle, stageBox, stageScale } from '../../lib/stage'
+import { DESK_EDGE_Y, ROOM_H, ROOM_W, SEAT_DROP, boxStyle, stageBox, stageScale } from '../../lib/stage'
 import StageVideo from './StageVideo'
 
 type StageLook = Extract<RoomLook, { kind: 'stage' }>
@@ -17,7 +17,7 @@ interface Props {
 export default function StageSeat({ look, mode, still }: Props) {
   const [failed, setFailed] = useState(false)
   const scale = stageScale(look.study)
-  const studyBox = stageBox(look.study, scale)
+  const studyBox = stageBox(look.study, scale, SEAT_DROP)
   const resting = mode === 'break'
   // 휴식 영상을 따로 만들지 못했으면 공부 영상을 그대로 쓴다.
   const hasRest = Boolean(look.rest.url) && look.rest.url !== look.study.url
@@ -25,7 +25,7 @@ export default function StageSeat({ look, mode, still }: Props) {
 
   const shadow = {
     left: `${((studyBox.left + studyBox.width * 0.2) / ROOM_W) * 100}%`,
-    top: `${((DESK_EDGE_Y - 4) / ROOM_H) * 100}%`,
+    top: `${((DESK_EDGE_Y + SEAT_DROP - 16) / ROOM_H) * 100}%`,
     width: `${((studyBox.width * 0.6) / ROOM_W) * 100}%`,
     height: `${(40 / ROOM_H) * 100}%`,
   }
@@ -39,6 +39,8 @@ export default function StageSeat({ look, mode, still }: Props) {
             src={look.study.url!}
             width={look.study.width}
             height={look.study.height}
+            edge={look.study.edge}
+            drop={SEAT_DROP / scale}
             playing={!resting || !hasRest}
             onError={() => setFailed(true)}
             className={resting && hasRest ? 'is-hidden' : ''}
@@ -49,15 +51,17 @@ export default function StageSeat({ look, mode, still }: Props) {
               src={look.rest.url!}
               width={look.rest.width}
               height={look.rest.height}
+              edge={look.rest.edge}
+              drop={SEAT_DROP / scale}
               playing={resting}
               onError={() => setFailed(true)}
               className={resting ? '' : 'is-hidden'}
-              style={boxStyle(stageBox(look.rest, scale))}
+              style={boxStyle(stageBox(look.rest, scale, SEAT_DROP))}
             />
           )}
         </>
       ) : (
-        <img className="stage-still" src={look.still} alt="" style={boxStyle(studyBox)} />
+        <img className="stage-still" src={look.still} alt="" style={boxStyle(stageBox(look.study, scale))} />
       )}
     </>
   )

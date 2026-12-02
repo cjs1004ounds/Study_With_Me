@@ -820,6 +820,8 @@ function Writing({ progress, noteShift }: { progress: number; noteShift: number 
   const total = lines.length
   return (
     <Layer x={580} y={670 - noteShift} w={440} h={110} className="room-writing">
+      {/* 레이어 위치만 옮기면 글씨는 제자리에 남는다. 글씨도 공책과 같은 만큼 옮긴다. */}
+      <g transform={`translate(0 ${-noteShift})`}>
       {lines.map((line, index) => {
         const filled = Math.min(1, Math.max(0, progress * total - index))
         if (filled <= 0) return null
@@ -840,6 +842,7 @@ function Writing({ progress, noteShift }: { progress: number; noteShift: number 
           />
         )
       })}
+      </g>
     </Layer>
   )
 }

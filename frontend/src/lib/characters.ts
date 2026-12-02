@@ -53,6 +53,16 @@ export const DEMO_CHARACTER: StudyCharacter = {
   },
 }
 
+const POLITE_ENDING = /(요|죠|니다|니까)[.!?~…\s]*$/
+
+/** 캐릭터가 존댓말을 쓰는지 대사를 보고 판단한다. 화면에 고정된 말을 말투에 맞출 때 쓴다. */
+export function speaksPolitely(lines: CharacterLines): boolean {
+  const all = [...lines.start, ...lines.rest, ...lines.resume, ...lines.finish, ...lines.task_done]
+  if (all.length === 0) return false
+  const polite = all.filter((line) => POLITE_ENDING.test(line.trim())).length
+  return polite * 2 > all.length
+}
+
 export function pickLine(lines: string[]): string {
   return lines[Math.floor(Math.random() * lines.length)] ?? ''
 }
