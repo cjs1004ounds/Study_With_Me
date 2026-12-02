@@ -1,163 +1,147 @@
 # 쿠버네티스 배포
 
-Kustomize로 공통 리소스(`base`)와 환경별 설정(`overlays`)을 나눴습니다.
+Kustomize로 공통 리소스(`base`), 같이 쓰는 묶음(`components`), 환경별 설정(`overlays`)을 나눴습니다.
 
 ```
 k8s/
-├── base/                 # 모든 환경 공통
-│   ├── api.yaml          # API Deployment, Service (initContainer로 DB 마이그레이션)
-│   ├── worker.yaml       # Celery 워커
-│   ├── web.yaml          # nginx 정적 파일 서버
-│   ├── ingress.yaml      # /api → api, / → web
-│   ├── hpa.yaml          # api, worker 오토스케일링
-│   └── pdb.yaml
-└── overlays/
-    ├── local/            # kind, minikube, k3d (DB, Redis, MinIO까지 클러스터 안에)
-    └── prod/             # 운영 (RDS, ElastiCache, S3 사용)
+├── base/                      # 모든 환경 공통: api, worker, web, Ingress, HPA, PDB
+├── components/
+│   ├── datastores/            # 클러스터 안의 PostgreSQL, Redis, MinIO와 /storage 경로
+│   └── network-policies/      # 파드끼리 필요한 연결만 허용
+├── overlays/
+│   ├── local/                 # 내 컴퓨터 (k3d)
+│   ├── k3s/                   # EC2 한 대에 k3s (지금 쓰는 운영 구성)
+│   └── prod/                  # 나중에 EKS + RDS + ElastiCache + S3로 옮길 때
+└── cluster/                   # 클러스터에 한 번만 적용하는 설정 (인증서 발급, Traefik)
 ```
 
 ## 구성
 
 ```
-                 Ingress (ingress-nginx)
-                 ├── /api  → Service api  → Deployment api (HPA 2~6)
-                 └── /     → Service web  → Deployment web (nginx)
+인터넷 ─ Traefik (k3s 기본 포함)
+          ├── /api/auth  → api   (1분에 10번 제한)
+          ├── /api       → api   (IP당 초당 50번 제한)
+          ├── /storage   → minio (생성 결과 public/ 만 공개)
+          └── /          → web   (nginx 정적 파일)
 
-Deployment worker (HPA 1~4) ── Redis 큐에서 생성 작업을 꺼내 처리
-api, worker ── PostgreSQL, S3
+api, worker ─ postgres, redis, minio   (이 연결만 허용)
 ```
 
-설정값은 `app-config`(ConfigMap)와 `app-secrets`(Secret) 두 곳에서 환경 변수로 들어갑니다.
-Kustomize가 이름 뒤에 내용 해시를 붙이기 때문에, 값을 바꾸면 파드가 자동으로 다시 뜹니다.
+- **Ingress 컨트롤러는 Traefik**을 씁니다. ingress-nginx는 2026년 3월에 지원이 끝났습니다.
+- **NetworkPolicy**: 기본은 모든 들어오는 연결을 막아요. 위 그림의 길만 열어 두었고, DB와 Redis는 api와 worker만 접근할 수 있어요.
+- **HTTPS**: cert-manager가 Let's Encrypt 인증서를 자동으로 받고 갱신해요. http로 들어오면 https로 보내요.
+- **도메인**: `overlays/k3s/site.env`의 `SITE_HOST` 한 줄만 바꾸면 접속 주소, 로그인 주소, 인증서에 모두 들어가요.
 
-## 로컬 클러스터에서 실행하기
+## EC2에 배포하기 (k3s)
 
-kind 기준입니다. minikube, k3d도 이미지를 넣는 명령만 다르고 나머지는 같습니다.
+AWS 콘솔에서 EC2와 보안 그룹을 만드는 방법은 [docs/aws-setup.md](../docs/aws-setup.md)에 있어요.
+아래는 서버에 SSH로 접속한 뒤의 순서예요.
 
-1. 클러스터와 ingress-nginx를 준비합니다.
+### 1. k3s 설치
 
-   ```bash
-   kind create cluster --name study --config - <<'EOF'
-   kind: Cluster
-   apiVersion: kind.x-k8s.io/v1alpha4
-   nodes:
-     - role: control-plane
-       kubeadmConfigPatches:
-         - |
-           kind: InitConfiguration
-           nodeRegistration:
-             kubeletExtraArgs:
-               node-labels: "ingress-ready=true"
-       extraPortMappings:
-         - containerPort: 80
-           hostPort: 80
-   EOF
-   kubectl apply -f https://kind.sigs.k8s.io/examples/ingress/deploy-ingress-nginx.yaml
-   kubectl -n ingress-nginx wait --for=condition=ready pod -l app.kubernetes.io/component=controller --timeout=120s
-   ```
+```bash
+curl -sfL https://get.k3s.io | sh -
 
-   HPA가 동작하려면 metrics-server도 필요합니다. 없어도 나머지는 정상적으로 뜹니다.
-
-2. 이미지를 빌드해서 클러스터에 넣습니다.
-
-   ```bash
-   make k8s-images
-   kind load docker-image study-with-me-api:dev study-with-me-web:dev --name study
-   ```
-
-3. 배포합니다.
-
-   ```bash
-   make k8s-local
-   kubectl -n study-with-me get pods -w
-   ```
-
-4. http://study.localhost 에 접속합니다. 영상 파일은 http://minio.localhost 에서 받아 옵니다.
-   (`*.localhost` 주소는 대부분의 브라우저가 자동으로 내 컴퓨터로 연결합니다)
-
-정리할 때는 `kubectl delete -k k8s/overlays/local` 또는 `kind delete cluster --name study`.
-
-## 운영 배포 (EKS 기준)
-
-미리 준비할 것:
-
-| 항목 | 예시 |
-| --- | --- |
-| 클러스터 | EKS, ingress-nginx, cert-manager, metrics-server |
-| DB | RDS for PostgreSQL 16 |
-| 큐 | ElastiCache for Redis |
-| 저장소 | S3 버킷 + CloudFront (`S3_PUBLIC_URL`) |
-| 이미지 | `ghcr.io/cjs1004ounds/study-with-me-api`, `study-with-me-web` |
-
-1. `overlays/prod/kustomization.yaml`에서 도메인, Redis 주소, 이미지 태그를 바꿉니다.
-2. 비밀값 파일을 만듭니다. 이 파일은 깃에 올라가지 않습니다.
-
-   ```bash
-   cp k8s/overlays/prod/secrets.env.example k8s/overlays/prod/secrets.env
-   ```
-
-3. 적용 전에 결과를 확인하고 배포합니다.
-
-   ```bash
-   kubectl kustomize k8s/overlays/prod | less
-   kubectl apply -k k8s/overlays/prod
-   ```
-
-4. 새 버전 배포는 이미지 태그만 바꿔서 다시 적용하면 됩니다.
-
-   ```bash
-   cd k8s/overlays/prod
-   kustomize edit set image \
-     study-with-me-api=ghcr.io/cjs1004ounds/study-with-me-api:0.2.0 \
-     study-with-me-web=ghcr.io/cjs1004ounds/study-with-me-web:0.2.0
-   kubectl apply -k .
-   ```
-
-### S3 권한
-
-액세스 키 대신 IRSA(서비스 계정에 IAM 역할 연결)를 쓰는 것을 권장합니다.
-그럴 때는 `secrets.env`의 `S3_ACCESS_KEY`, `S3_SECRET_KEY`를 비워 두고,
-api와 worker 파드에 IAM 역할이 연결된 ServiceAccount를 지정하면 됩니다.
-
-### 비밀값 관리
-
-`secretGenerator`는 시작하기 쉬운 방법입니다. 팀으로 운영한다면
-External Secrets Operator로 AWS Secrets Manager 값을 가져오거나 Sealed Secrets를 쓰는 편이 안전합니다.
-
-## 오토스케일링
-
-| 대상 | 기준 | 범위 |
-| --- | --- | --- |
-| api | CPU 70% | 2~6 |
-| worker | CPU 75% | 1~4, 줄어들 때는 10분 기다림 |
-
-워커는 대기 중인 작업 수로 늘리는 편이 더 정확합니다. KEDA를 설치했다면 `hpa.yaml`의 worker 부분 대신 아래처럼 쓸 수 있습니다.
-
-```yaml
-apiVersion: keda.sh/v1alpha1
-kind: ScaledObject
-metadata:
-  name: worker
-spec:
-  scaleTargetRef:
-    name: worker
-  minReplicaCount: 1
-  maxReplicaCount: 4
-  triggers:
-    - type: redis
-      metadata:
-        address: redis:6379
-        listName: celery
-        listLength: "2"
+# ubuntu 사용자로 kubectl을 쓸 수 있게 설정
+mkdir -p ~/.kube
+sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
+sudo chown $USER ~/.kube/config
+kubectl get nodes        # STATUS가 Ready면 성공
 ```
 
-ComfyUI로 실제 영상을 만들 때는 GPU 노드 그룹을 따로 두고, 워커에 `nodeSelector`와 `tolerations`를 추가하면 됩니다.
+k3s에는 Traefik, metrics-server(자동 확장에 필요), 디스크 저장소가 기본으로 들어 있어요.
+
+### 2. 클러스터 설정 (한 번만)
+
+```bash
+git clone https://github.com/cjs1004ounds/Study_With_Me.git
+cd Study_With_Me
+
+# 접속한 사람의 실제 IP를 Traefik이 알 수 있게 (요청 수 제한에 필요)
+kubectl apply -f k8s/cluster/traefik-config.yaml
+
+# 인증서 발급 도구 설치
+kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
+kubectl -n cert-manager rollout status deploy/cert-manager-webhook
+
+# cert-issuer.yaml 의 email을 내 메일로 바꾼 뒤
+kubectl apply -f k8s/cluster/cert-issuer.yaml
+```
+
+### 3. 설정값 채우기
+
+```bash
+cd k8s/overlays/k3s
+cp app.env.example app.env
+cp datastore.env.example datastore.env
+openssl rand -hex 24     # 나온 값을 POSTGRES_PASSWORD에, 한 번 더 실행해서 MINIO_ROOT_PASSWORD에
+nano datastore.env
+nano app.env             # 카카오, 네이버 키
+nano site.env            # SITE_HOST=내 도메인
+```
+
+`app.env`, `datastore.env`는 깃에 올라가지 않아요. 서버에만 두세요.
+
+### 4. 배포
+
+도메인의 DNS A 레코드가 EC2 고정 IP를 가리키고 있어야 인증서가 발급돼요.
+
+```bash
+kubectl apply -k k8s/overlays/k3s
+kubectl -n study-with-me get pods -w      # 모두 Running이 될 때까지
+kubectl -n study-with-me get certificate  # READY가 True면 HTTPS 준비 끝
+```
+
+### 5. 새 버전 올리기
+
+main에 머지하면 GitHub Actions가 이미지를 새로 올려요. 서버에서는 다시 시작만 하면 돼요.
+
+```bash
+cd ~/Study_With_Me && git pull
+kubectl apply -k k8s/overlays/k3s
+kubectl -n study-with-me rollout restart deploy/api deploy/worker deploy/web
+```
+
+## 내 컴퓨터에서 해 보기 (k3d)
+
+[k3d](https://k3d.io)는 Docker 안에서 k3s를 띄워요. 운영과 같은 Traefik, NetworkPolicy로 확인할 수 있어요.
+
+```bash
+k3d cluster create study -p "8080:80@loadbalancer"
+make k8s-images
+k3d image import study-with-me-api:dev study-with-me-web:dev -c study
+make k8s-local
+kubectl -n study-with-me get pods -w
+```
+
+http://study.localhost:8080 으로 접속해요. 정리할 때는 `k3d cluster delete study`.
 
 ## 확인 명령
 
 ```bash
 kubectl -n study-with-me get pods,svc,ingress,hpa
-kubectl -n study-with-me logs deploy/api -c migrate   # 마이그레이션 로그
+kubectl -n study-with-me logs deploy/api -c migrate   # DB 마이그레이션 로그
 kubectl -n study-with-me logs deploy/worker -f
-kubectl -n study-with-me rollout status deploy/api
+kubectl -n study-with-me get networkpolicy
 ```
+
+## 백업
+
+DB와 저장소가 서버 디스크에 있으니 주기적으로 백업해 주세요.
+
+```bash
+kubectl -n study-with-me exec statefulset/postgres -- \
+  sh -c 'pg_dump -U $POSTGRES_USER $POSTGRES_DB' | gzip > backup-$(date +%F).sql.gz
+```
+
+EC2 콘솔에서 EBS 볼륨 스냅샷을 정기적으로 찍어 두는 방법(Data Lifecycle Manager)도 있어요.
+
+## 나중에 EKS로 옮길 때 (overlays/prod)
+
+사용자가 많아지면 DB, Redis, 저장소를 관리형 서비스(RDS, ElastiCache, S3)로 옮기고 EKS로 갈 수 있어요.
+
+- `overlays/prod`는 클러스터 안의 DB 묶음(`components/datastores`)을 쓰지 않고, 접속 주소를 `secrets.env`로 받아요.
+- EKS에는 Traefik을 Helm으로 설치하거나, AWS Load Balancer Controller를 쓰고 Ingress의 `ingressClassName`을 바꿔요.
+- 노드 수 자동 조절(Karpenter)이 필요해요. HPA는 파드 수만 늘려요.
+- S3는 액세스 키 대신 IRSA(서비스 계정에 IAM 역할 연결)를 권장해요.
+- 워커는 대기 중인 작업 수로 늘리는 편이 정확해요. KEDA의 Redis 스케일러를 쓰면 돼요.

@@ -128,6 +128,11 @@ make prod-up
 
 자세한 내용은 [docs/deploy.md](docs/deploy.md)에 정리했습니다.
 
+쿠버네티스로 운영할 때는 EC2 한 대에 k3s를 설치하는 구성을 기준으로 합니다.
+
+1. [docs/aws-setup.md](docs/aws-setup.md): EC2, 보안 그룹, 고정 IP, 도메인
+2. [k8s/README.md](k8s/README.md): k3s 설치, 인증서, 설정값, 배포
+
 ## 테스트
 
 ```bash
