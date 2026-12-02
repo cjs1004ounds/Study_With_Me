@@ -1,0 +1,24 @@
+# /api/auth 만 따로 더 엄격한 요청 수 제한을 건다.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: auth
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: study-with-me-redirect-https@kubernetescrd,study-with-me-auth-rate-limit@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - SITE_HOST
+      secretName: site-tls
+  rules:
+    - host: SITE_HOST
+      http:
+        paths:
+          - path: /api/auth
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  name: http

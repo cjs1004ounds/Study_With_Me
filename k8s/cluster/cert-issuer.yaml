@@ -1,0 +1,16 @@
+# Let's Encrypt로 HTTPS 인증서를 자동으로 받는 설정 (cert-manager 설치 후 한 번만 적용)
+# email은 인증서 만료 알림을 받을 주소로 바꿔 주세요.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: you@example.com
+    privateKeySecretRef:
+      name: letsencrypt-account-key
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: traefik

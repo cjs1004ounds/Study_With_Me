@@ -2,7 +2,7 @@
 
 COMPOSE_PROD = docker compose -f docker-compose.prod.yml --env-file .env.production
 
-.PHONY: help install dev-api dev-web test lint format migrate migration up down prod-up prod-down prod-logs prod-migrate k8s-images k8s-local k8s-check
+.PHONY: help install dev-api dev-web test lint format migrate migration up down prod-up prod-down prod-logs prod-migrate k8s-images k8s-local k8s-check k3s-deploy
 
 help:
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -56,8 +56,12 @@ k8s-images: ## 쿠버네티스 로컬 배포용 이미지 빌드
 	docker build -t study-with-me-api:dev backend
 	docker build -t study-with-me-web:dev --target prod frontend
 
-k8s-local: ## 로컬 클러스터에 배포 (kind, minikube, k3d)
+k8s-local: ## 내 컴퓨터의 k3d 클러스터에 배포
 	kubectl apply -k k8s/overlays/local
 
 k8s-check: ## 매니페스트가 잘 만들어지는지 확인
 	kubectl kustomize k8s/overlays/local > /dev/null && echo "local ok"
+
+k3s-deploy: ## EC2(k3s)에 배포하고 새 이미지로 다시 시작 (서버에서 실행)
+	kubectl apply -k k8s/overlays/k3s
+	kubectl -n study-with-me rollout restart deploy/api deploy/worker deploy/web

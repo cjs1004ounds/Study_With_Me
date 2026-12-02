@@ -1,0 +1,12 @@
+# k3s에 들어 있는 Traefik 설정 (한 번만 적용)
+# 요청 수 제한이 실제 접속한 사람의 IP 기준으로 동작하도록, 외부 IP를 그대로 넘겨받는다.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    service:
+      spec:
+        externalTrafficPolicy: Local

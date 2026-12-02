@@ -1,0 +1,30 @@
+# Traefik 미들웨어 (k3s에 기본으로 들어 있다)
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+# 같은 IP에서 너무 많은 요청이 오면 잠시 막는다. 화면 하나에 글꼴, 스크립트 파일이 여러 개라 넉넉히 잡았다.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: rate-limit
+spec:
+  rateLimit:
+    average: 50
+    burst: 100
+---
+# 로그인, 가입은 비밀번호 무작위 대입을 막기 위해 1분에 10번까지만 받는다.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: auth-rate-limit
+spec:
+  rateLimit:
+    average: 10
+    period: 1m
+    burst: 10
