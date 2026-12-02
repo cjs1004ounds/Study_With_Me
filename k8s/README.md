@@ -6,7 +6,8 @@ Kustomize로 공통 리소스(`base`), 같이 쓰는 묶음(`components`), 환�
 k8s/
 ├── base/                      # 모든 환경 공통: api, worker, web, Ingress, HPA, PDB
 ├── components/
-│   ├── datastores/            # 클러스터 안의 PostgreSQL, Redis, MinIO와 /storage 경로
+│   ├── datastores/            # 클러스터 안의 PostgreSQL, Redis
+│   ├── minio/                 # 클러스터 안의 S3 호환 저장소와 /storage 경로 (내 컴퓨터용)
 │   └── network-policies/      # 파드끼리 필요한 연결만 허용
 ├── overlays/
 │   ├── local/                 # 내 컴퓨터 (k3d)
@@ -21,20 +22,22 @@ k8s/
 인터넷 ─ Traefik (k3s 기본 포함)
           ├── /api/auth  → api   (1분에 10번 제한)
           ├── /api       → api   (IP당 초당 50번 제한)
-          ├── /storage   → minio (생성 결과 public/ 만 공개)
           └── /          → web   (nginx 정적 파일)
 
-api, worker ─ postgres, redis, minio   (이 연결만 허용)
+api, worker ─ postgres, redis   (이 연결만 허용)
+api, worker ─ AWS S3            (EC2에 붙인 IAM 역할로 접근)
+브라우저    ─ AWS S3 public/    (생성 결과만 주소로 바로 받기)
 ```
 
 - **Ingress 컨트롤러는 Traefik**을 씁니다. ingress-nginx는 2026년 3월에 지원이 끝났습니다.
 - **NetworkPolicy**: 기본은 모든 들어오는 연결을 막아요. 위 그림의 길만 열어 두었고, DB와 Redis는 api와 worker만 접근할 수 있어요.
+- **파일 저장소**: 운영은 AWS S3를 써요. 생성 결과(`public/`)만 버킷 정책으로 공개하고, 올린 원본(`private/`)은 API가 주인을 확인한 뒤 전달해요. 액세스 키는 만들지 않고 EC2의 IAM 역할을 써요.
 - **HTTPS**: cert-manager가 Let's Encrypt 인증서를 자동으로 받고 갱신해요. http로 들어오면 https로 보내요.
 - **도메인**: `overlays/k3s/site.env`의 `SITE_HOST` 한 줄만 바꾸면 접속 주소, 로그인 주소, 인증서에 모두 들어가요.
 
 ## EC2에 배포하기 (k3s)
 
-AWS 콘솔에서 EC2와 보안 그룹을 만드는 방법은 [docs/aws-setup.md](../docs/aws-setup.md)에 있어요.
+AWS 콘솔에서 EC2, 보안 그룹, S3 버킷, IAM 역할을 만드는 방법은 [docs/aws-setup.md](../docs/aws-setup.md)에 있어요.
 아래는 서버에 SSH로 접속한 뒤의 순서예요.
 
 ### 1. 스왑 메모리 추가 (메모리 2GB 서버)
@@ -93,7 +96,7 @@ kubectl apply -f k8s/cluster/cert-issuer.yaml
 cd k8s/overlays/k3s
 cp app.env.example app.env
 cp datastore.env.example datastore.env
-openssl rand -hex 24     # 나온 값을 POSTGRES_PASSWORD에, 한 번 더 실행해서 MINIO_ROOT_PASSWORD에
+openssl rand -hex 24     # 나온 값을 POSTGRES_PASSWORD에
 nano datastore.env
 nano app.env             # 카카오, 네이버 키
 ```
@@ -146,7 +149,7 @@ kubectl -n study-with-me get networkpolicy
 
 ## 백업
 
-DB와 저장소가 서버 디스크에 있으니 주기적으로 백업해 주세요.
+DB가 서버 디스크에 있으니 주기적으로 백업해 주세요. 파일은 S3에 있어서 서버 디스크와 따로 보관돼요.
 
 ```bash
 kubectl -n study-with-me exec statefulset/postgres -- \
@@ -157,7 +160,7 @@ EC2 콘솔에서 EBS 볼륨 스냅샷을 정기적으로 찍어 두는 방법(Da
 
 ## 나중에 EKS로 옮길 때 (overlays/prod)
 
-사용자가 많아지면 DB, Redis, 저장소를 관리형 서비스(RDS, ElastiCache, S3)로 옮기고 EKS로 갈 수 있어요.
+사용자가 많아지면 DB, Redis도 관리형 서비스(RDS, ElastiCache)로 옮기고 EKS로 갈 수 있어요.
 
 - `overlays/prod`는 클러스터 안의 DB 묶음(`components/datastores`)을 쓰지 않고, 접속 주소를 `secrets.env`로 받아요.
 - EKS에는 Traefik을 Helm으로 설치하거나, AWS Load Balancer Controller를 쓰고 Ingress의 `ingressClassName`을 바꿔요.

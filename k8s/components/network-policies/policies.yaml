@@ -1,8 +1,8 @@
 # 기본은 모든 들어오는 연결을 막고, 아래에서 필요한 길만 연다.
 #
-#   인터넷 → Traefik(kube-system) → web, api, minio(/storage)
+#   인터넷 → Traefik(kube-system) → web, api
 #   web → api
-#   api, worker → postgres, redis, minio
+#   api, worker → postgres, redis
 #   Traefik → 인증서 확인용 파드 (cert-manager)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -92,31 +92,6 @@ spec:
                 values: [api, worker]
       ports:
         - port: 6379
----
-# 저장소는 api, worker, 버킷 초기화 작업, 그리고 공개 파일을 내려주는 Traefik만 접근한다.
-# 비공개 파일(private/)은 MinIO 자체에서 익명 접근을 막는다.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: minio
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: minio
-  policyTypes:
-    - Ingress
-  ingress:
-    - from:
-        - podSelector:
-            matchExpressions:
-              - key: app.kubernetes.io/name
-                operator: In
-                values: [api, worker, minio-init]
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-      ports:
-        - port: 9000
 ---
 # HTTPS 인증서를 받을 때 cert-manager가 잠깐 띄우는 확인용 파드.
 # Let's Encrypt가 http://도메인/.well-known/acme-challenge/ 로 확인하러 오면 Traefik이 이 파드로 보낸다.

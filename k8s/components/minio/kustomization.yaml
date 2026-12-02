@@ -1,0 +1,21 @@
+# 클러스터 안에서 S3 호환 저장소(MinIO)를 돌리는 구성. 내 컴퓨터(k3d)에서만 쓴다.
+# components/datastores 다음에 불러와야 한다. (datastore-secrets의 MINIO_ROOT_USER, MINIO_ROOT_PASSWORD를 쓴다)
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - minio.yaml
+  - storage-route.yaml
+  - network-policy.yaml
+
+configMapGenerator:
+  - name: app-config
+    behavior: merge
+    literals:
+      - S3_ENDPOINT_URL=http://minio:9000
+
+patches:
+  - target:
+      kind: Deployment
+      name: (api|worker)
+    path: app-storage-env.yaml
