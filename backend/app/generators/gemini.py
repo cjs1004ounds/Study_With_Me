@@ -215,9 +215,13 @@ class GeminiLineWriter:
 PAINT_PROMPT = """The first image is an empty stage: a flat green background with a flat magenta desk across the bottom.
 The other images show a character. Draw that character on the stage.
 
-- Redraw the character as a cute chibi mini figure with a large head and a small body, about 2.5 heads tall.
-- Keep the same hair, eyes, outfit and colors as in the character images.
+- Redraw the character as a cute mini figure with a slightly large head and a small body, about 3 heads tall.
+- Keep the character recognizable. Keep the same hairstyle and hair length: long straight hair stays long and straight.
+- Keep the same eye color and eye shape, the same face shape, the same outfit and the same colors.
+- Do not make the cheeks puffy and do not make the face rounder than in the character images.
 - The character sits behind the magenta desk, seen from the front, centered, upper body only.
+- Draw the character large: the top of the head is close to the top edge of the image,
+  and the head and upper body fill most of the height above the desk.
 - Both forearms rest on top of the desk with the hands side by side in front of the chest.
 - The right hand holds a pencil.
 - The body and the hair below the desk top are hidden behind the desk.
