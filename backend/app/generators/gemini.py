@@ -100,19 +100,42 @@ class GeminiClient:
             logger.warning("gemini failed: %s %s", response.status_code, response.text[:500])
             self._raise_for(response)
 
+        text = "".join(part.get("text", "") for part in self._parts(response))
+        if not text.strip():
+            logger.warning("gemini returned empty text")
+            raise GenerationError("글을 받아 오지 못했어요. 다시 시도해 주세요.")
+        return text
+
+    def generate_image(self, parts: list[dict]) -> bytes:
+        """그림을 받아 온다. 그림 모델을 쓰는 클라이언트에서만 부른다."""
+        try:
+            response = self.http.post(
+                f"{API_URL}/models/{self.model}:generateContent",
+                json={"contents": [{"role": "user", "parts": parts}]},
+            )
+        except httpx.HTTPError as exc:
+            raise GenerationError("그림을 그리는 서버에 연결하지 못했어요.") from exc
+        if response.status_code >= 400:
+            logger.warning("gemini image failed: %s %s", response.status_code, response.text[:500])
+            self._raise_for(response)
+
+        for part in self._parts(response):
+            # 응답의 필드 이름은 문서마다 표기가 달라서 둘 다 본다.
+            inline = part.get("inlineData") or part.get("inline_data")
+            if inline and inline.get("data"):
+                return base64.b64decode(inline["data"])
+        logger.warning("gemini returned no image")
+        raise GenerationError("그림을 받아 오지 못했어요. 다시 시도해 주세요.")
+
+    @staticmethod
+    def _parts(response: httpx.Response) -> list[dict]:
         data = response.json()
         candidates = data.get("candidates") or []
         if not candidates:
             reason = (data.get("promptFeedback") or {}).get("blockReason", "")
-            logger.warning("gemini returned no candidates: %s", reason or data)
-            raise GenerationError("그림이나 설명이 안전 검사에 걸려서 읽지 못했어요.")
-
-        parts_out = (candidates[0].get("content") or {}).get("parts") or []
-        text = "".join(part.get("text", "") for part in parts_out)
-        if not text.strip():
-            logger.warning("gemini returned empty text: finishReason=%s", candidates[0].get("finishReason"))
-            raise GenerationError("글을 받아 오지 못했어요. 다시 시도해 주세요.")
-        return text
+            logger.warning("gemini returned no candidates: %s", reason or str(data)[:300])
+            raise GenerationError("그림이나 설명이 안전 검사에 걸려서 처리하지 못했어요.")
+        return (candidates[0].get("content") or {}).get("parts") or []
 
     @staticmethod
     def _raise_for(response: httpx.Response) -> None:
@@ -187,3 +210,31 @@ class GeminiLineWriter:
             request += f"\n처음에 적어 준 성격 설명: {personality.strip()}"
         text = self.client.generate(LINES_PROMPT, [{"text": request}])
         return parse_lines_json(text, name, speech_style)
+
+
+PAINT_PROMPT = """The first image is an empty stage: a flat green background with a flat magenta desk across the bottom.
+The other images show a character. Draw that character on the stage.
+
+- Redraw the character as a cute chibi mini figure with a large head and a small body, about 2.5 heads tall.
+- Keep the same hair, eyes, outfit and colors as in the character images.
+- The character sits behind the magenta desk, seen from the front, centered, upper body only.
+- Both forearms rest on top of the desk with the hands side by side in front of the chest.
+- The right hand holds a pencil.
+- The body and the hair below the desk top are hidden behind the desk.
+- Nothing else is on the desk: no notebook, no paper, no objects.
+- Keep the desk exactly as it is: the same flat solid magenta, the same straight top edge, no outline, no shading.
+- Keep the background exactly as it is: the same flat solid green, no shadows, no gradient, nothing added.
+- Even soft lighting, clean outlines. No green or magenta anywhere on the character. No text.
+- Keep the image the same size and shape as the first image."""
+
+
+class GeminiPainter:
+    """캐릭터 그림을 보고 책상에 앉은 무대 그림을 그린다."""
+
+    def __init__(self, client: GeminiClient) -> None:
+        self.client = client
+
+    def paint(self, template: bytes, sources: list[bytes]) -> bytes:
+        # 빈 무대를 먼저 건네면 크기와 책상 모양이 그대로 유지된다.
+        parts = [image_part(template), *[image_part(source) for source in sources[:3]], {"text": PAINT_PROMPT}]
+        return self.client.generate_image(parts)

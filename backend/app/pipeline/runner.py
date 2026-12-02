@@ -84,9 +84,10 @@ def _figures(db: Session, character: Character) -> None:
     from ..config import get_settings
 
     storage = get_storage()
-    figures = get_generator().make_figures(
-        character.profile or {}, _source_images(character), character.theme, get_settings().figure_candidates
-    )
+    settings = get_settings()
+    # 무대 그림은 한 장마다 비용이 들어서 따로 정한 수만큼만 그린다.
+    count = settings.stage_figure_count if settings.generator == "stage" else settings.figure_candidates
+    figures = get_generator().make_figures(character.profile or {}, _source_images(character), character.theme, count)
     for index, data in enumerate(figures):
         asset = Asset(type=AssetType.FIGURE, storage_key="", content_type="image/png", meta={"variant": index})
         character.assets.append(asset)
@@ -119,6 +120,8 @@ def _loops(db: Session, character: Character) -> None:
     if loops.cutout_png:
         outputs.append((AssetType.CUTOUT, "cutout.png", "image/png", loops.cutout_png))
     for asset_type, filename, content_type, data in outputs:
+        if data is None:
+            continue
         meta = loops.cutout_meta if asset_type == AssetType.CUTOUT else None
         asset = Asset(type=asset_type, storage_key="", content_type=content_type, selected=True, meta=meta)
         character.assets.append(asset)

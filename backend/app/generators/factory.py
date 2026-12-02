@@ -3,7 +3,7 @@ import logging
 from ..config import get_settings
 from .analyzers import AnthropicAnalyzer, HeuristicAnalyzer
 from .base import Analyzer, GenerationError, Generator
-from .gemini import GeminiAnalyzer, GeminiClient, GeminiLineWriter
+from .gemini import GeminiAnalyzer, GeminiClient, GeminiLineWriter, GeminiPainter
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +54,25 @@ def get_generator() -> Generator:
             resolution=settings.fal_resolution,
             duration=settings.fal_duration,
             prompt_expansion=settings.fal_prompt_expansion,
+        )
+
+    if settings.generator == "stage":
+        if not settings.fal_api_key:
+            raise GenerationError("영상 생성 API 키가 설정되지 않았어요.")
+        from .fal import FalClient
+        from .stage_generator import StageGenerator
+
+        painter = None
+        if settings.gemini_api_key:
+            painter = GeminiPainter(
+                GeminiClient(settings.gemini_api_key, settings.gemini_image_model, settings.gemini_image_timeout_sec)
+            )
+        return StageGenerator(
+            FalClient(settings.fal_api_key, settings.fal_timeout_sec),
+            model=settings.fal_video_model,
+            painter=painter,
+            resolution=settings.fal_resolution,
+            duration=settings.fal_duration,
         )
 
     from .fake import FakeGenerator
