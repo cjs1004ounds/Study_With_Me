@@ -11,6 +11,7 @@ from .gemini import GeminiClient
 from .profile import CharacterProfile
 
 MAX_REPLY_LENGTH = 160
+MAX_REVIEW_LENGTH = 260
 MAX_STEPS = 5
 MAX_STEP_LENGTH = 40
 
@@ -30,6 +31,12 @@ TALK_RULES = """- 사용자의 말에 먼저 반응한다.
 
 FINISH_RULES = """- 오늘 공부를 마친 사용자에게 하는 인사다. 오늘 한 일 가운데 하나를 짚어서 말한다.
 - 공부한 시간이 짧거나 끝낸 일이 없어도 나무라지 않는다. 자리에 앉은 것부터 알아준다.
+- 숫자를 지어내지 않는다. 아래에 적힌 것만 말한다."""
+
+WEEK_RULES = """- 지난 7일의 공부 기록을 보고 두세 문장으로 돌아본다. 한두 문장 규칙보다 이 규칙이 먼저다.
+- 가장 많이 한 날이나 꾸준히 한 것처럼 기록에서 보이는 사실 하나를 짚어 준다.
+- 다음 주에 해 볼 만한 작은 제안을 하나만 한다. 부담스럽지 않게 말한다.
+- 그 전 주보다 줄었거나 거의 못 했어도 나무라지 않는다. 다시 시작하기 쉽게 말해 준다.
 - 숫자를 지어내지 않는다. 아래에 적힌 것만 말한다."""
 
 SPLIT_PROMPT = """너는 공부 계획을 도와주는 조수다.
@@ -71,6 +78,24 @@ class DaySummary:
     done_tasks: list[str] = field(default_factory=list)
 
 
+@dataclass
+class WeekSummary:
+    """지난 7일의 공부 기록"""
+
+    # (날짜 표기, 공부한 분) 오래된 날부터
+    days: list[tuple[str, int]] = field(default_factory=list)
+    previous_minutes: int = 0
+    streak_days: int = 0
+
+    @property
+    def total_minutes(self) -> int:
+        return sum(minutes for _, minutes in self.days)
+
+    @property
+    def active_days(self) -> int:
+        return sum(1 for _, minutes in self.days if minutes > 0)
+
+
 def persona(name: str, profile: CharacterProfile) -> str:
     """캐릭터가 누구인지 모델에게 알려 주는 글"""
     lines = [f'너는 사용자가 공부할 때 옆자리에서 같이 공부하는 캐릭터 "{name}"이다.']
@@ -85,7 +110,7 @@ def persona(name: str, profile: CharacterProfile) -> str:
     return "\n".join(lines)
 
 
-def clean_reply(text: str, name: str) -> str:
+def clean_reply(text: str, name: str, limit: int = MAX_REPLY_LENGTH) -> str:
     """모델이 쓴 말을 한 줄로 다듬는다."""
     reply = " ".join(text.split())
     # "이름:" 같은 이름표를 붙였으면 뗀다.
@@ -93,10 +118,10 @@ def clean_reply(text: str, name: str) -> str:
     reply = reply.strip("\"'“”‘’ ")
     if not reply:
         raise GenerationError("대답을 받아 오지 못했어요. 다시 말을 걸어 주세요.")
-    if len(reply) > MAX_REPLY_LENGTH:
+    if len(reply) > limit:
         # 문장이 끝나는 곳에서 자른다. 없으면 길이에서 자른다.
-        cut = max(reply.rfind(mark, 0, MAX_REPLY_LENGTH) for mark in (".", "!", "?", "~", "요", "다"))
-        reply = reply[: cut + 1] if cut >= 20 else reply[:MAX_REPLY_LENGTH]
+        cut = max(reply.rfind(mark, 0, limit) for mark in (".", "!", "?", "~", "요", "다"))
+        reply = reply[: cut + 1] if cut >= 20 else reply[:limit]
     return reply
 
 
@@ -150,6 +175,18 @@ class GeminiBuddy:
         facts.append("오늘 끝낸 일: " + (", ".join(day.done_tasks) if day.done_tasks else "없음"))
         request = "\n".join(facts) + f"\n\n{name}의 마무리 인사만 쓴다."
         return clean_reply(self.client.generate(system, [{"text": request}]), name)
+
+    def week_review(self, name: str, profile: CharacterProfile, week: WeekSummary) -> str:
+        """지난 7일의 공부 기록을 캐릭터의 말투로 짧게 돌아본다."""
+        system = "\n".join([persona(name, profile), RULES, WEEK_RULES])
+        facts = ["지난 7일의 공부 시간:"]
+        facts += [f"- {label}: {minutes}분" for label, minutes in week.days]
+        facts.append(f"합계: {week.total_minutes}분, 공부한 날: 7일 중 {week.active_days}일")
+        facts.append(f"그 전 7일의 합계: {week.previous_minutes}분")
+        if week.streak_days > 1:
+            facts.append(f"연속으로 공부한 날: {week.streak_days}일")
+        request = "\n".join(facts) + f"\n\n{name}의 말만 쓴다."
+        return clean_reply(self.client.generate(system, [{"text": request}]), name, MAX_REVIEW_LENGTH)
 
     def split_task(self, text: str) -> list[str]:
         """할 일 하나를 작은 단계로 나눈다."""

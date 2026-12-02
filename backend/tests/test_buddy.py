@@ -13,6 +13,7 @@ from app.generators.buddy import (
     GeminiBuddy,
     Moment,
     TalkTurn,
+    WeekSummary,
     clean_reply,
     parse_steps_json,
     persona,
@@ -107,6 +108,22 @@ def test_finish_remark_only_gets_what_happened_today():
     assert "오늘 끝낸 일: 수학 3단원" in request
 
 
+def test_week_review_gets_the_days_and_the_week_before():
+    seen: list[dict] = []
+    buddy = GeminiBuddy(answering("수요일에 제일 오래 했다냥. 다음 주엔 월요일에 십 분만 먼저 앉아 보자냥.", seen))
+    week = WeekSummary(days=[("12월 1일(월)", 0), ("12월 2일(화)", 30), ("12월 3일(수)", 90)], previous_minutes=200)
+
+    text = buddy.week_review("나비", PROFILE, week)
+
+    assert text.startswith("수요일에 제일 오래 했다냥.")
+    system = seen[0]["system_instruction"]["parts"][0]["text"]
+    request = seen[0]["contents"][0]["parts"][0]["text"]
+    assert "나무라지 않는다" in system
+    assert "- 12월 3일(수): 90분" in request
+    assert "합계: 120분, 공부한 날: 7일 중 2일" in request
+    assert "그 전 7일의 합계: 200분" in request
+
+
 def test_steps_are_read_and_tidied():
     text = '```json\n{"steps": ["1. 범위 확인하기", "- 개념 읽기", "개념 읽기", "예제 3개 풀기"]}\n```'
 
@@ -143,6 +160,11 @@ class FakeBuddy:
         self.calls.append(("remark", name, day.today_minutes, tuple(day.done_tasks)))
         self._maybe_fail()
         return "오늘도 수고했다냥."
+
+    def week_review(self, name, profile, week):
+        self.calls.append(("week", name, week.total_minutes, week.previous_minutes, week.active_days))
+        self._maybe_fail()
+        return "이번 주도 잘했다냥."
 
     def split_task(self, text):
         self.calls.append(("split", text))
@@ -277,3 +299,62 @@ def test_me_tells_whether_the_assistant_is_connected(client, headers, logged_in,
     monkeypatch.setattr(settings, "analyzer", "gemini")
     monkeypatch.setattr(settings, "gemini_api_key", "test-key")
     assert client.get("/api/auth/me", headers=headers).json()["usage"]["assistant"] is True
+
+
+def add_session(client, headers, character_id, minutes, days_ago=0):
+    from datetime import UTC, datetime, timedelta
+
+    end = datetime.now(UTC) - timedelta(days=days_ago, minutes=5)
+    start = end - timedelta(minutes=minutes)
+    body = {
+        "character_id": character_id,
+        "started_at": start.isoformat(),
+        "ended_at": end.isoformat(),
+        "focus_seconds": minutes * 60,
+        "completed": True,
+        "client_ref": f"{character_id}-{days_ago}-{minutes}",
+    }
+    assert client.post("/api/sessions", json=body, headers=headers).status_code in (200, 201)
+
+
+def test_week_review_speaks_as_the_character_studied_with_most(client, headers, character_id, monkeypatch):
+    buddy = FakeBuddy()
+    monkeypatch.setattr(factory, "get_buddy", lambda: buddy)
+    add_session(client, headers, "demo", 20)
+    add_session(client, headers, character_id, 50, days_ago=1)
+    add_session(client, headers, character_id, 30, days_ago=9)
+
+    body = client.post("/api/stats/review", json={"tz": "Asia/Seoul"}, headers=headers).json()
+
+    assert body == {"text": "이번 주도 잘했다냥.", "character_name": "나비"}
+    assert buddy.calls == [("week", "나비", 70, 30, 2)]
+
+
+def test_week_review_uses_the_default_character_without_own_ones(client, headers, logged_in, monkeypatch):
+    buddy = FakeBuddy()
+    monkeypatch.setattr(factory, "get_buddy", lambda: buddy)
+    add_session(client, headers, "demo", 25)
+
+    body = client.post("/api/stats/review", json={}, headers=headers).json()
+
+    assert body["character_name"] == "귤이"
+    assert buddy.calls[0][:3] == ("week", "귤이", 25)
+
+
+def test_week_review_is_empty_without_records_or_the_model(client, headers, logged_in, monkeypatch):
+    buddy = FakeBuddy()
+    monkeypatch.setattr(factory, "get_buddy", lambda: buddy)
+    # 기록이 없으면 모델을 부르지 않는다.
+    assert client.post("/api/stats/review", json={}, headers=headers).json()["text"] is None
+    assert buddy.calls == []
+
+    add_session(client, headers, "demo", 25)
+    monkeypatch.setattr(factory, "get_buddy", lambda: None)
+    assert client.post("/api/stats/review", json={}, headers=headers).json()["text"] is None
+
+    monkeypatch.setattr(factory, "get_buddy", lambda: FakeBuddy(fail=True))
+    assert client.post("/api/stats/review", json={}, headers=headers).json()["text"] is None
+
+
+def test_week_review_rejects_an_unknown_timezone(client, headers, logged_in):
+    assert client.post("/api/stats/review", json={"tz": "Mars/Base"}, headers=headers).status_code == 400

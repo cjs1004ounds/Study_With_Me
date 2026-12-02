@@ -283,6 +283,13 @@ export const api = {
   splitTask: (text: string) =>
     request<{ steps: string[] }>('/api/tasks/split', { method: 'POST', body: JSON.stringify({ text }) }),
 
+  /** 지난 7일의 기록을 캐릭터가 돌아본 글. 쓸 수 없으면 text가 null이다. */
+  weekReview: (tz: string) =>
+    request<{ text: string | null; character_name: string | null }>('/api/stats/review', {
+      method: 'POST',
+      body: JSON.stringify({ tz }),
+    }),
+
   getStats: (days = 7) =>
     request<StatsResponse>(`/api/stats?days=${days}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
 }
