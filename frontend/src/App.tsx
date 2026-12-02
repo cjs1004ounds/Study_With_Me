@@ -1,26 +1,31 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 
 import Layout from './components/Layout'
-import CharacterPage from './pages/CharacterPage'
-import CreateCharacterPage from './pages/CreateCharacterPage'
 import HomePage from './pages/HomePage'
 import NotFoundPage from './pages/NotFoundPage'
-import StatsPage from './pages/StatsPage'
-import StudyCharacterPage from './pages/StudyCharacterPage'
-import StudyPage from './pages/StudyPage'
+
+// 처음 화면에 필요 없는 페이지는 들어갈 때 불러온다.
+const StudyPage = lazy(() => import('./pages/StudyPage'))
+const StudyCharacterPage = lazy(() => import('./pages/StudyCharacterPage'))
+const CreateCharacterPage = lazy(() => import('./pages/CreateCharacterPage'))
+const CharacterPage = lazy(() => import('./pages/CharacterPage'))
+const StatsPage = lazy(() => import('./pages/StatsPage'))
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/study" element={<StudyPage />} />
-      <Route path="/study/:characterId" element={<StudyCharacterPage />} />
-      <Route element={<Layout />}>
-        <Route index element={<HomePage />} />
-        <Route path="/characters/new" element={<CreateCharacterPage />} />
-        <Route path="/characters/:characterId" element={<CharacterPage />} />
-        <Route path="/stats" element={<StatsPage />} />
-        <Route path="*" element={<NotFoundPage />} />
-      </Route>
-    </Routes>
+    <Suspense fallback={<div className="page-loading" aria-hidden="true" />}>
+      <Routes>
+        <Route path="/study" element={<StudyPage />} />
+        <Route path="/study/:characterId" element={<StudyCharacterPage />} />
+        <Route element={<Layout />}>
+          <Route index element={<HomePage />} />
+          <Route path="/characters/new" element={<CreateCharacterPage />} />
+          <Route path="/characters/:characterId" element={<CharacterPage />} />
+          <Route path="/stats" element={<StatsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </Suspense>
   )
 }
