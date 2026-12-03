@@ -1,25 +1,24 @@
 import { describe, expect, it } from 'vitest'
 
-import { reachRows } from './stageHands'
+import { seamRows } from './stageHands'
 
-describe('reachRows', () => {
-  it('책상선 바로 아래의 두 높이를 본다', () => {
-    expect(reachRows(508)).toEqual([1, 2])
-    expect(reachRows(626)).toEqual([1, 2])
-    expect(reachRows(1016)).toEqual([2, 4])
+describe('seamRows', () => {
+  it('영상 높이에 맞춰 값을 정한다', () => {
+    expect(seamRows(626)).toEqual({ fill: 11, unit: 626 * 0.0016, reveal: 18 })
+    expect(seamRows(1252).fill).toBe(23)
   })
 
-  it('손이 책상선 아래로 조금만 내려와도 잡히게 얕게 본다', () => {
-    // 지금 캐릭터의 손은 높이 626짜리 영상에서 책상선 아래로 6칸쯤 내려온다. 그보다 얕게 봐야 한다.
-    for (const height of [508, 626, 768, 1016]) {
-      const [near, far] = reachRows(height)
-      expect(near).toBeGreaterThanOrEqual(1)
-      expect(far).toBeGreaterThan(near)
-      expect(far / height).toBeLessThanOrEqual(4 / 626)
-    }
+  it('손의 깊이(높이 626에서 6~12줄)는 손으로, 소매 끝(3~4줄)은 아닌 쪽으로 잡히게 잰다', () => {
+    const { unit } = seamRows(626)
+    // 3.5칸에서 넘어가기 시작해서 5.5칸이면 다 넘어간다.
+    expect(4 / unit).toBeLessThan(4.5)
+    expect(6 / unit).toBeGreaterThan(5.5)
   })
 
-  it('작은 영상에서도 두 높이가 겹치지 않는다', () => {
-    expect(reachRows(120)).toEqual([1, 2])
+  it('작은 영상에서도 한 칸은 한 줄보다 작아지지 않는다', () => {
+    const seam = seamRows(300)
+    expect(seam.unit).toBe(1)
+    expect(seam.fill).toBeGreaterThanOrEqual(6)
+    expect(seam.reveal).toBeGreaterThan(8)
   })
 })
