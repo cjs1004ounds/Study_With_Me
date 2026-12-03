@@ -45,9 +45,11 @@ BORDER_LOOK_UP = 6
 HAND_DEPTH = 0.006
 # 책상선 아래에서 밝은 캐릭터 색으로부터 이만큼(픽셀)보다 먼 어두운 점은 지운다. 윤곽선 굵기보다 조금 크게 잡는다.
 DARK_REACH = 3
+# 책상선 아래에서 영상 넓이의 이만큼보다 작은 조각은 뗀다.
+SPECK_SHARE = 0.00006
 
 # 책상선 근처를 이 방식으로 정리한 영상이라는 표시. 화면은 이 표시가 있으면 따로 손보지 않는다.
-SEAM_VERSION = 2
+SEAM_VERSION = 3
 
 _BALL = ndimage.generate_binary_structure(2, 2)
 _yy, _xx = np.mgrid[-3:4, -3:4]
@@ -197,11 +199,14 @@ def hand_columns(alpha: np.ndarray, edge: int) -> np.ndarray:
             continue
         # 책상선에서 시작해서(몸에 붙어서) 깊이 내려온 것만 손이다. 책상 앞면에 떨어져 있는 선이나 그림자는 아니다.
         if box[0].start <= 1 and box[0].stop >= deep and box[1].stop - box[1].start >= max(4, round(width * 0.006)):
-            columns[box[1]] |= (labels[box] == index).any(axis=0)
+            part = labels[box] == index
+            # 덩어리 안에서도 깊이 내려온 열만 손이다. 손 옆에 붙어서 얕게 걸친 소매 끝은 뺀다.
+            reach = np.where(part.any(axis=0), part.shape[0] - np.argmax(part[::-1], axis=0), 0) + box[0].start
+            columns[box[1]] |= reach >= max(2, min(deep, round(0.4 * box[0].stop)))
     return columns
 
 
-def smooth_hand_columns(masks: np.ndarray, margin: int = 3, span: int = 2) -> np.ndarray:
+def smooth_hand_columns(masks: np.ndarray, margin: int = 2, span: int = 2) -> np.ndarray:
     """장면마다 구한 손의 열을 가로로 조금 넓히고 앞뒤 장면과 합친 뒤, 경계를 부드럽게 넘긴다. (장면 수, 너비) 0~1
 
     장면마다 따로 정하면 경계가 흔들려서 지지직거린다. 영상은 처음과 끝이 이어지므로 앞뒤를 이어서 본다.
@@ -230,6 +235,31 @@ def finish_seam(
             filled = np.where(body, np.maximum(alpha[row], 1.0 - keep), alpha[row])
             alpha[row] = filled
     alpha[edge:] *= keep[None, :]
+
+    # 손 바깥쪽에 걸친 얕은 조각(소매 끝, 단추)은 공책 위의 점처럼 보이므로 뗀다.
+    # 가장 깊이 내려온 손의 절반도 못 내려온 덩어리는 손이 아니다.
+    # 가장 큰 손의 5분의 1도 안 되는 작은 덩어리는 두 손 사이(연필 끝)에 있을 때만 남긴다.
+    below = alpha[edge:] > 0.2
+    labels, count = ndimage.label(below, _BALL)
+    if count:
+        boxes = ndimage.find_objects(labels)
+        sizes = ndimage.sum(below, labels, range(1, count + 1))
+        deepest = max(box[0].stop for box in boxes)
+        enough = max(max(3, round(alpha.shape[0] * HAND_DEPTH)), 0.5 * deepest)
+        smallest = max(12, round(alpha.size * SPECK_SHARE))
+        big = [box[1] for box, size in zip(boxes, sizes, strict=True) if size >= 0.2 * max(sizes)]
+        left, right = min(part.start for part in big), max(part.stop for part in big)
+
+        def is_hand(box: tuple[slice, slice], size: float) -> bool:
+            if box[0].stop < enough or size < smallest:
+                return False
+            return size >= 0.2 * max(sizes) or (box[1].start >= left and box[1].stop <= right)
+
+        drop = [
+            index for index, (box, size) in enumerate(zip(boxes, sizes, strict=True), start=1) if not is_hand(box, size)
+        ]
+        if drop:
+            alpha[edge:] = np.where(np.isin(labels, drop), 0, alpha[edge:])
 
     # 책상선 아래에 남은 어두운 덩어리(책상 테두리나 그림자 조각)를 뗀다.
     # 손의 윤곽선은 밝은 살색 바로 옆이라 남고, 그보다 멀리 떨어진 어두운 점만 지운다.

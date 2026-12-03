@@ -20,8 +20,12 @@ export const SIT_HEIGHT = 413
  * 몸의 아랫선도 같이 내려오므로 조금만 내린다. 더 내리면 몸이 책상 위에 얹힌 것처럼 보인다.
  */
 export const SEAT_DROP = 4
-/** 손이 종이 위에 놓이도록 공책을 책상 뒤쪽 끝까지 당긴다. */
-export const NOTEBOOK_SHIFT = 34
+/**
+ * 손이 종이 위에 놓이도록 공책을 책상 뒤쪽으로 당긴다.
+ * 공책 위쪽 끝(674)이 몸의 아랫선(책상선 + SEAT_DROP)과 딱 맞게 한다.
+ * 더 당기면 몸이 공책 위쪽을 덮어서 공책이 잘린 것처럼 보인다.
+ */
+export const NOTEBOOK_SHIFT = 674 - DESK_EDGE_Y - SEAT_DROP
 
 export interface Box {
   left: number
