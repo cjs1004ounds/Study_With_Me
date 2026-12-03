@@ -36,6 +36,9 @@ class AssetType(StrEnum):
     BREAK_LOOP = "break_loop"
     POSTER = "poster"
     CUTOUT = "cutout"
+    # 배경을 빼기 전의 원본 영상. 배경 빼기를 고쳤을 때 돈을 들이지 않고 다시 뺄 수 있게 남겨 둔다.
+    # 화면에는 보내지 않는다.
+    RAW_LOOP = "raw_loop"
 
 
 class Character(Base):

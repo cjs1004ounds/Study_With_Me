@@ -6,7 +6,7 @@ import pytest
 from app.db import SessionLocal
 from app.generators.stage import SEAM_VERSION, _write_stacked
 from app.models import Asset, AssetType, Character, CharacterStatus
-from app.storage import get_storage, public_key
+from app.storage import get_storage, private_key, public_key
 from app.tools import restage
 
 W, H, EDGE = 80, 60, 44
@@ -28,6 +28,26 @@ def old_clip(tmp_path) -> bytes:
 
     mp4, _ = _write_stacked(frames(), tmp_path / "old.mp4", W, H, 24)
     return mp4
+
+
+def raw_stage_clip() -> bytes:
+    """배경을 빼기 전의 원본 영상 (초록 배경, 자홍 책상)"""
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    from tests.test_stage import stage_frame
+
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        for index in range(6):
+            stage_frame(shift=(index % 3) - 1).save(folder / f"f{index:02d}.png")
+        subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-framerate", "24", "-i", str(folder / "f%02d.png"),
+             "-c:v", "libx264", "-crf", "12", "-pix_fmt", "yuv420p", str(folder / "raw.mp4")],
+            check=True,
+        )  # fmt: skip
+        return (folder / "raw.mp4").read_bytes()
 
 
 @pytest.fixture
@@ -104,6 +124,52 @@ def test_command_lists_and_fixes_characters(stage_character, capsys):
     assert "새 파일" in capsys.readouterr().out
     assert restage.main(["--all"]) == 0
     assert "고칠 캐릭터가 없어요." in capsys.readouterr().out
+
+
+def test_restage_uses_the_raw_clips_when_they_were_kept(stage_character, client):
+    """원본 영상이 남아 있으면 원본에서 배경을 다시 뺀다."""
+    storage = get_storage()
+    raw = raw_stage_clip()
+    with SessionLocal() as db:
+        character = db.get(Character, stage_character)
+        key = private_key(f"characters/{character.id}/raw-study.mp4")
+        storage.save(key, raw, "video/mp4")
+        character.assets.append(
+            Asset(
+                type=AssetType.RAW_LOOP,
+                storage_key=key,
+                content_type="video/mp4",
+                selected=True,
+                meta={"mode": "study"},
+            )
+        )
+        db.commit()
+
+        restage.restage_character(db, storage, character)
+
+        cutout = next(asset for asset in character.assets if asset.type == AssetType.CUTOUT)
+        # 원본에서 다시 뺐으므로 크기와 책상선이 원본에 맞게 바뀐다. 휴식 영상은 공부 영상의 원본을 같이 쓴다.
+        assert cutout.meta["study"]["width"] != W
+        assert cutout.meta["break"]["edge"] == cutout.meta["study"]["edge"]
+        assert cutout.meta["study"]["seam"] == SEAM_VERSION
+        # 이미 고친 캐릭터는 --force를 줘야 다시 한다.
+        assert restage.restage_character(db, storage, character) == []
+        assert restage.restage_character(db, storage, character, force=True)
+
+
+def test_raw_clips_are_not_sent_to_the_browser(stage_character, client, signup, headers):
+    with SessionLocal() as db:
+        character = db.get(Character, stage_character)
+        character.assets.append(
+            Asset(
+                type=AssetType.RAW_LOOP, storage_key=private_key("x/raw.mp4"), content_type="video/mp4", selected=True
+            )
+        )
+        db.commit()
+        from app.serializers import character_out
+
+        out = character_out(character, get_storage())
+    assert all(asset.type != AssetType.RAW_LOOP for asset in out.assets)
 
 
 def test_command_needs_a_character_or_all():

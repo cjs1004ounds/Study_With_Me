@@ -18,6 +18,8 @@ class LoopSet:
     cutout_png: bytes | None = None
     # 컷아웃에 함께 저장할 정보. 임시 생성기는 화면에서 같은 캐릭터를 직접 그릴 수 있게 색을 넘긴다.
     cutout_meta: dict | None = None
+    # 배경을 빼기 전의 원본 영상 ("study", "break"). 있으면 비공개로 남겨 둔다.
+    raw_clips: dict[str, bytes] | None = None
 
 
 class Analyzer(Protocol):
