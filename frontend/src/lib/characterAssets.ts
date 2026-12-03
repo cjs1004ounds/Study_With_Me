@@ -10,7 +10,9 @@ function stageClip(value: unknown, url?: string): StageClip | null {
   const numbers = [clip.width, clip.height, clip.edge, clip.center_x]
   if (!numbers.every((item) => typeof item === 'number' && Number.isFinite(item) && item > 0)) return null
   const [width, height, edge, centerX] = numbers as number[]
-  return { url, width, height, edge, centerX }
+  // 책상선 근처를 정리하는 방식은 2번째부터 서버에서 한다.
+  const finished = typeof clip.seam === 'number' && clip.seam >= 2
+  return finished ? { url, width, height, edge, centerX, finished } : { url, width, height, edge, centerX }
 }
 
 /**

@@ -221,6 +221,21 @@ DAILY_LINE_REWRITE_LIMIT=20    # 사용자마다 하루에 대사를 다시 쓸 
   kubectl -n study-with-me logs deploy/api --tail=50 | grep -i -E "gemini|line rewrite"
   ```
 
+### 이미 만든 캐릭터의 책상선 다시 정리하기
+
+배경을 빼는 방식이 바뀌면 새로 만드는 캐릭터에만 적용됩니다. 이미 만든 무대 캐릭터는 아래 명령으로 저장된 영상의 책상선 근처(손, 소매, 몸의 아랫선)를 지금 방식으로 다시 정리할 수 있습니다. 영상을 새로 만들지 않아서 돈이 들지 않고, 고친 영상은 새 이름으로 올린 뒤 옛 파일을 지웁니다.
+
+```bash
+# 고칠 캐릭터 보기
+kubectl -n study-with-me exec deploy/api -- python -m app.tools.restage --all --dry-run
+# 전부 고치기 (캐릭터 하나에 수십 초)
+kubectl -n study-with-me exec deploy/api -- python -m app.tools.restage --all
+# 한 캐릭터만
+kubectl -n study-with-me exec deploy/api -- python -m app.tools.restage <캐릭터 id>
+```
+
+이미 고친 캐릭터는 건너뜁니다. 화면은 고친 영상인지 표시를 보고, 고치지 않은 영상만 화면에서 따로 손봅니다.
+
 ### 공부하는 동안 쓰는 기능
 
 같은 키와 모델로 공부 화면과 공부 기록 화면에서도 다섯 가지를 합니다. 모두 로그인한 사용자만 쓸 수 있고, `api`에서 일어납니다.

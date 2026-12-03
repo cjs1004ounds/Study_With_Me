@@ -11,7 +11,18 @@ from PIL import Image, ImageDraw
 from app.generators.base import GenerationError
 from app.generators.fal import FalClient
 from app.generators.gemini import GeminiClient, GeminiPainter
-from app.generators.stage import STAGE_SIZE, fit_stage, is_stage_picture, key_clip, key_frame, stage_template
+from app.generators.stage import (
+    SEAM_VERSION,
+    STAGE_SIZE,
+    finish_seam,
+    fit_stage,
+    hand_columns,
+    is_stage_picture,
+    key_clip,
+    key_frame,
+    smooth_hand_columns,
+    stage_template,
+)
 from app.generators.stage_generator import MOTIONS, StageGenerator
 from tests.test_fal import MODEL, FakeFal
 
@@ -252,7 +263,8 @@ def test_loops_are_keyed_and_described_for_the_room(stage_mp4):
     meta = loops.cutout_meta
     assert meta["style"] == "stage"
     for mode in ("study", "break"):
-        assert set(meta[mode]) == {"width", "height", "edge", "center_x", "fps", "frames"}
+        assert set(meta[mode]) == {"width", "height", "edge", "center_x", "fps", "frames", "seam"}
+        assert meta[mode]["seam"] == SEAM_VERSION
     assert Image.open(BytesIO(loops.cutout_png)).mode == "RGBA"
     assert Image.open(BytesIO(loops.icon_png)).size == (256, 256)
     assert Image.open(BytesIO(loops.poster_jpg)).format == "JPEG"
@@ -301,3 +313,87 @@ def test_painter_explains_when_no_picture_comes_back():
 
     with pytest.raises(GenerationError, match="그림을 받아 오지"):
         GeminiPainter(client).paint(stage_template(), [character_png()])
+
+
+DARK_NAVY = (34, 36, 62)
+
+
+def sleeve_frame() -> np.ndarray:
+    """어두운 소매가 책상에 닿아 있고, 한 손은 책상 위로 깊이, 소매 끝은 얕게 걸친 장면"""
+    image = Image.new("RGB", (W, H), GREEN)
+    draw = ImageDraw.Draw(image)
+    # 책상선까지 내려온 어두운 소매 (테두리 선과 비슷하게 어둡다)
+    draw.rectangle([200, 200, 440, DESK_TOP + 2], fill=DARK_NAVY)
+    # 책상과 검은 테두리
+    draw.rectangle([90, DESK_TOP, 550, H], fill=MAGENTA)
+    draw.line([90, DESK_TOP, 550, DESK_TOP], fill=(15, 15, 15), width=3)
+    # 다시 그린 소매 아랫부분 (테두리를 덮는다), 얕게 걸친 소매 끝, 깊이 내려온 손
+    draw.rectangle([200, DESK_TOP - 4, 440, DESK_TOP + 1], fill=DARK_NAVY)
+    draw.rectangle([400, DESK_TOP, 430, DESK_TOP + 3], fill=DARK_NAVY)
+    draw.ellipse([260, DESK_TOP - 20, 320, DESK_TOP + 14], fill=SKIN, outline=(20, 20, 20), width=2)
+    return np.asarray(image)
+
+
+def test_dark_sleeves_on_the_desk_are_kept_and_the_desk_border_is_removed():
+    _, alpha, edge = key_frame(sleeve_frame())
+
+    assert abs(edge - DESK_TOP) <= 2
+    # 책상선 바로 위의 어두운 소매는 그대로 남는다. (예전에는 네모나게 파였다)
+    assert alpha[edge - 3, 210:430].min() > 0.9
+    # 소매가 없는 자리의 책상 테두리 선은 지워진다.
+    assert alpha[edge - 1 : edge + 2, 100:180].max() < 0.1
+    assert alpha[edge - 1 : edge + 2, 460:540].max() < 0.1
+
+
+def test_only_deep_shapes_below_the_desk_count_as_hands():
+    _, alpha, edge = key_frame(sleeve_frame())
+
+    hands = hand_columns(alpha, edge)
+
+    # 깊이 내려온 손은 손이고, 얕게 걸친 소매 끝은 아니다.
+    assert hands[270:310].all()
+    assert not hands[400:431].any()
+    assert not hands[:250].any()
+
+
+def test_hand_columns_are_steadied_over_neighbouring_frames():
+    masks = np.zeros((6, 60), dtype=bool)
+    masks[2, 20:30] = True  # 한 장면에만 잡힌 손
+
+    steady = smooth_hand_columns(masks)
+
+    # 앞뒤 두 장면까지 이어지고, 영상의 처음과 끝도 이어서 본다.
+    assert steady[0:5, 25].min() == 1.0
+    assert steady[5, 25] == 0.0
+    loop = np.zeros((6, 60), dtype=bool)
+    loop[0, 20:30] = True
+    assert smooth_hand_columns(loop)[5, 25] == 1.0
+    # 가로 경계는 부드럽게 넘어간다.
+    assert 0.0 < steady[2, 16] < 1.0
+
+
+def test_finish_seam_cuts_straight_and_keeps_hands():
+    color, alpha, edge = key_frame(sleeve_frame())
+    hands = smooth_hand_columns(hand_columns(alpha, edge)[None, :])[0]
+
+    _, finished = finish_seam(color, alpha, edge, hands)
+
+    # 손 아래쪽은 남고, 얕게 걸친 소매 끝은 책상선에서 끊긴다.
+    assert finished[edge + 8, 285:295].min() > 0.9
+    assert finished[edge:, 405:425].max() == 0.0
+    # 책상선 위는 건드리지 않는다.
+    assert np.array_equal(finished[:edge], alpha[:edge])
+
+
+def test_finish_seam_can_fill_notches_left_by_older_keying():
+    alpha = np.zeros((100, 40), dtype=np.float32)
+    alpha[:80] = 1.0
+    alpha[76:80, 10:20] = 0.0  # 책상선 바로 위가 네모나게 파인 자리
+    color = np.zeros((100, 40, 3), dtype=np.uint8)
+
+    _, plain = finish_seam(color, alpha, 80, np.zeros(40))
+    _, filled = finish_seam(color, alpha, 80, np.zeros(40), fill_notches=True)
+
+    assert plain[76:80, 10:20].max() == 0.0
+    assert filled[76:80, 10:20].min() == 1.0
+    assert filled[80:].max() == 0.0
