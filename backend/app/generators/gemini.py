@@ -77,6 +77,8 @@ class GeminiClient:
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.model = model
+        # 생각하는 정도를 정해서 보냈다가 거절당하면, 그 뒤로는 정하지 않고 보낸다.
+        self.thinking_supported = True
         # 키는 주소가 아니라 헤더로 보낸다. 주소는 로그에 남을 수 있다.
         self.http = httpx.Client(
             headers={"x-goog-api-key": api_key, "content-type": "application/json"},
@@ -84,16 +86,26 @@ class GeminiClient:
             transport=transport,
         )
 
-    def generate(self, system: str, parts: list[dict]) -> str:
-        """글을 받아 온다. 실패하면 사용자에게 보여 줄 수 있는 GenerationError를 낸다."""
-        body = {
+    def generate(self, system: str, parts: list[dict], thinking: str | None = None) -> str:
+        """글을 받아 온다. 실패하면 사용자에게 보여 줄 수 있는 GenerationError를 낸다.
+
+        thinking은 답하기 전에 생각하는 정도다 (MINIMAL, LOW, MEDIUM, HIGH). 정하지 않으면 모델의 기본값을 쓴다.
+        짧은 말 한두 마디를 받을 때는 낮게 잡아야 빨리 온다.
+        """
+        body: dict = {
             "system_instruction": {"parts": [{"text": system}]},
             "contents": [{"role": "user", "parts": parts}],
         }
-        try:
-            response = self.http.post(f"{API_URL}/models/{self.model}:generateContent", json=body)
-        except httpx.HTTPError as exc:
-            raise GenerationError("글을 쓰는 서버에 연결하지 못했어요.") from exc
+        asked = bool(thinking) and self.thinking_supported
+        if asked:
+            body["generationConfig"] = {"thinkingConfig": {"thinkingLevel": thinking}}
+        response = self._post(body)
+        if asked and response.status_code == 400 and "thinking" in response.text.lower():
+            # 모델이나 API 판이 이 설정을 받지 않는 경우다. 설정 없이 다시 보내고, 다음부터는 붙이지 않는다.
+            logger.warning("gemini rejected the thinking level, sending without it: %s", response.text[:300])
+            self.thinking_supported = False
+            del body["generationConfig"]
+            response = self._post(body)
 
         if response.status_code >= 400:
             # 원인을 확인할 수 있게 받은 내용을 남긴다. (API 키는 응답에 들어 있지 않다)
@@ -105,6 +117,12 @@ class GeminiClient:
             logger.warning("gemini returned empty text")
             raise GenerationError("글을 받아 오지 못했어요. 다시 시도해 주세요.")
         return text
+
+    def _post(self, body: dict) -> httpx.Response:
+        try:
+            return self.http.post(f"{API_URL}/models/{self.model}:generateContent", json=body)
+        except httpx.HTTPError as exc:
+            raise GenerationError("글을 쓰는 서버에 연결하지 못했어요.") from exc
 
     def generate_image(self, parts: list[dict]) -> bytes:
         """그림을 받아 온다. 그림 모델을 쓰는 클라이언트에서만 부른다."""

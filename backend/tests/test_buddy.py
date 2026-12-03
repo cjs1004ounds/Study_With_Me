@@ -15,6 +15,7 @@ from app.generators.buddy import (
     TalkTurn,
     WeekSummary,
     clean_reply,
+    duration,
     parse_steps_json,
     persona,
 )
@@ -65,6 +66,8 @@ def test_reply_sends_the_situation_and_the_talk_so_far():
     assert "연인 역할을 하지 않는다" in system
     assert "109" in system
     assert "집중 시간" in request and "40분" in request and "수학 3단원" in request
+    # 한두 마디는 생각하는 단계를 낮춰서 빨리 받는다.
+    assert seen[0]["generationConfig"] == {"thinkingConfig": {"thinkingLevel": "MINIMAL"}}
     assert "나: 안녕\n나비: 왔냥.\n나: 졸려" in request
 
 
@@ -95,6 +98,30 @@ def test_long_reply_is_not_cut_inside_a_word():
     assert reply == first
 
 
+@pytest.mark.parametrize(("minutes", "text"), [(0, "0분"), (45, "45분"), (60, "1시간"), (246, "4시간 6분")])
+def test_duration_reads_like_speech(minutes, text):
+    assert duration(minutes) == text
+
+
+def test_thinking_level_is_dropped_when_the_api_rejects_it():
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append(body)
+        if "generationConfig" in body:
+            return httpx.Response(400, json={"error": {"message": "Unknown name thinkingLevel"}})
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "좋다냥."}]}}]})
+
+    client = GeminiClient("test-key", "gemini-test", transport=httpx.MockTransport(handler))
+
+    assert client.generate("규칙", [{"text": "안녕"}], "MINIMAL") == "좋다냥."
+    assert ["generationConfig" in body for body in seen] == [True, False]
+    # 한 번 거절당하면 다음부터는 붙이지 않는다.
+    assert client.generate("규칙", [{"text": "안녕"}], "MINIMAL") == "좋다냥."
+    assert ["generationConfig" in body for body in seen] == [True, False, False]
+
+
 def test_empty_reply_is_an_error():
     with pytest.raises(GenerationError):
         clean_reply('  ""  ', "나비")
@@ -110,8 +137,8 @@ def test_finish_remark_only_gets_what_happened_today():
 
     assert line == "수학 끝낸 거 멋지다냥."
     request = seen[0]["contents"][0]["parts"][0]["text"]
-    assert "오늘 공부한 시간: 95분" in request
-    assert "아직 못 채움" in request
+    assert "오늘 공부한 시간: 1시간 35분" in request
+    assert "하루 목표: 2시간 (아직 못 채움)" in request
     assert "연속으로 공부한 날: 3일" in request
     assert "오늘 끝낸 일: 수학 3단원" in request
 
@@ -143,9 +170,9 @@ def test_week_review_gets_the_days_and_the_week_before():
     system = seen[0]["system_instruction"]["parts"][0]["text"]
     request = seen[0]["contents"][0]["parts"][0]["text"]
     assert "나무라지 않는다" in system
-    assert "- 12월 3일(수): 90분" in request
-    assert "합계: 120분, 공부한 날: 7일 중 2일" in request
-    assert "그 전 7일의 합계: 200분" in request
+    assert "- 12월 3일(수): 1시간 30분" in request
+    assert "합계: 2시간, 공부한 날: 7일 중 2일" in request
+    assert "그 전 7일의 합계: 3시간 20분" in request
 
 
 def test_steps_are_read_and_tidied():

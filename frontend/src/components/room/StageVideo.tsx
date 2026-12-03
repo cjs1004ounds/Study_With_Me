@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 
-import { SPAN_FEATHER, findHandSpan, reachRows, widenSpan, type HandSpan } from '../../lib/stageHands'
+import { CUT_ABOVE_EDGE, reachRows } from '../../lib/stageHands'
 
 /**
  * 색과 투명도를 위아래로 쌓은 영상을 합쳐서 투명한 영상으로 그린다.
@@ -26,13 +26,10 @@ void main() {
 // 지지직거림을 줄이는 방법 두 가지.
 // 1. 투명도는 최근 세 장면(u_old, u_mid, u_new)의 가운데값을 쓴다. 영상에서 배경을 뺀 경계가 한 장면만
 //    튀었다 돌아오는 일이 많은데, 가운데값은 그런 값을 버린다. 움직임은 그대로 따라간다. 색은 가운데 장면의 것을 쓴다.
-// 2. 책상선 근처는 장면마다 다시 정하지 않는다.
-//    영상의 책상선(u_edge)은 방의 책상선보다 u_drop만큼 아래에 놓인다. 손이 공책 위에 올라오게 하려는 것이다.
-//    - 손이 지나간 구간(u_span) 안에서는 몸을 영상의 책상선 조금 위(u_settled)에서 한 줄로 반듯하게 끊는다.
-//      책상에 몸을 기댄 것처럼 보인다. 구간은 넓어지기만 하므로 한 번 자리 잡으면 바뀌지 않는다.
-//    - 구간 밖으로 갈수록 끊는 자리를 방의 책상선까지 비스듬히 올린다. 머리카락과 어깨는 책상 뒤로 넘어간다.
-//    - 책상 앞으로 나온 손과 소매는 영상 그대로 그린다. 손이 있는지는 가로로 조금 뭉개서 봐서 계단처럼 끊기지 않게 한다.
-// u_probe가 켜져 있으면 손이 어디 있는지 재기 위한 한 줄만 그린다.
+// 2. 책상선은 반듯한 한 줄로 끊는다.
+//    영상에서 책상을 뺀 경계는 장면마다 한두 칸씩 흔들리므로, 그보다 조금 위(u_cut)에서 몸과 머리카락을 끊는다.
+//    책상이 가리는 자리라서 반듯하게 끊겨도 잘린 것처럼 보이지 않는다.
+//    책상 앞으로 나온 손과 소매만 그 아래까지 그린다. 손이 있는지는 가로로 조금 뭉개서 봐서 계단처럼 끊기지 않게 한다.
 const FRAGMENT = `
 precision mediump float;
 varying vec2 v_uv;
@@ -43,12 +40,8 @@ uniform float u_texel;
 uniform float u_edge;
 uniform float u_row;
 uniform float u_col;
-uniform float u_drop;
-uniform float u_settled;
-uniform float u_feather;
-uniform float u_probe;
+uniform float u_cut;
 uniform vec2 u_reach;
-uniform vec2 u_span;
 
 float matte(vec2 uv) {
   vec2 at = vec2(uv.x, clamp(0.5 + uv.y * 0.5, 0.5 + u_texel, 1.0));
@@ -68,19 +61,12 @@ float reach(float x) {
 }
 
 void main() {
-  if (u_probe > 0.5) {
-    gl_FragColor = vec4(reach(v_uv.x));
-    return;
-  }
   float keep = 1.0;
-  float room = u_edge - u_drop;
-  if (u_edge > 0.0 && v_uv.y > room) {
+  if (u_edge > 0.0 && v_uv.y > u_cut - u_row) {
     float x = v_uv.x;
-    float inside = smoothstep(u_span.x - u_feather, u_span.x, x) * (1.0 - smoothstep(u_span.y, u_span.y + u_feather, x));
     float step3 = 3.0 * u_col;
     float hand = (reach(x - 2.0 * step3) + reach(x - step3) + reach(x) + reach(x + step3) + reach(x + 2.0 * step3)) / 5.0;
-    hand = smoothstep(0.2, 0.8, hand) * smoothstep(0.0, 0.3, inside);
-    float line = mix(mix(room, u_settled, inside), 1.0 + u_row, hand);
+    float line = mix(u_cut, 1.0 + u_row, smoothstep(0.2, 0.8, hand));
     keep = 1.0 - smoothstep(line - 0.5 * u_row, line + 0.5 * u_row, v_uv.y);
   }
   float colorY = clamp(v_uv.y * 0.5, 0.0, 0.5 - u_texel);
@@ -96,8 +82,6 @@ interface Props {
   height: number
   /** 영상에서 책상 뒤쪽 선의 높이(픽셀) */
   edge?: number
-  /** 방의 책상선보다 아래로 내려 앉힌 거리(영상 픽셀). 손만 이만큼 책상 앞으로 나온다. */
-  drop?: number
   playing: boolean
   /** 영상을 그릴 수 없을 때 (예: 저장소가 다른 사이트에서 읽는 것을 허락하지 않을 때) */
   onError?: () => void
@@ -123,7 +107,6 @@ export default function StageVideo({
   width,
   height,
   edge = 0,
-  drop = 0,
   playing,
   onError,
   className,
@@ -181,17 +164,11 @@ export default function StageVideo({
     gl.uniform1f(gl.getUniformLocation(program, 'u_edge'), edge > 0 ? edge / height : 0)
     gl.uniform1f(gl.getUniformLocation(program, 'u_row'), 1 / height)
     gl.uniform1f(gl.getUniformLocation(program, 'u_col'), 1 / width)
-    gl.uniform1f(gl.getUniformLocation(program, 'u_drop'), drop / height)
-    // 영상의 책상선 근처는 흔들리므로 그보다 조금 위에서 끊는다.
-    gl.uniform1f(gl.getUniformLocation(program, 'u_settled'), (edge - 3) / height)
-    gl.uniform1f(gl.getUniformLocation(program, 'u_feather'), SPAN_FEATHER / width)
+    // 영상의 책상선 바로 위 몇 줄은 장면마다 흔들린다. 그 위에서 끊는다.
+    gl.uniform1f(gl.getUniformLocation(program, 'u_cut'), (edge - CUT_ABOVE_EDGE) / height)
     // 책상선 아래 두 높이에 모두 무언가 있으면 손으로 본다. 영상 크기가 달라도 같은 비율로 잰다.
     const [near, far] = reachRows(height)
     gl.uniform2f(gl.getUniformLocation(program, 'u_reach'), near / height, far / height)
-    const probe = gl.getUniformLocation(program, 'u_probe')
-    const spanAt = gl.getUniformLocation(program, 'u_span')
-    // 손을 찾기 전에는 전부 방의 책상선에서 끊는다.
-    gl.uniform2f(spanAt, 2, 2)
     gl.clearColor(0, 0, 0, 0)
 
     // 새 장면을 넣고, 오래된 것부터 차례로 0, 1, 2번 자리에 건다.
@@ -213,31 +190,6 @@ export default function StageVideo({
       })
     }
 
-    // 책상 앞으로 나온 손이 어디까지 가는지 두 장면에 한 번씩 재서 구간을 넓힌다.
-    const pixels = new Uint8Array(width * 4)
-    let span: HandSpan | null = null
-    let canProbe = edge > 0
-    let turn = 0
-    const followHands = () => {
-      turn += 1
-      if (!canProbe || turn % 2 === 0) return
-      try {
-        gl.uniform1f(probe, 1)
-        gl.viewport(0, 0, width, 1)
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-        gl.readPixels(0, 0, width, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
-        const wider = widenSpan(span, findHandSpan(pixels, width, 4))
-        if (wider !== span && wider) gl.uniform2f(spanAt, wider.lo / width, (wider.hi + 1) / width)
-        span = wider
-      } catch {
-        // 손의 위치를 재지 못하는 환경에서는 전부 구간 안으로 본다. 손이 잘리는 것보다 낫다.
-        canProbe = false
-        gl.uniform2f(spanAt, -1, 2)
-      } finally {
-        gl.uniform1f(probe, 0)
-      }
-    }
-
     let stopped = false
     let lastTime = -1
     const draw = () => {
@@ -247,7 +199,6 @@ export default function StageVideo({
         if (video.currentTime !== lastTime || filled === 0) {
           lastTime = video.currentTime
           push()
-          followHands()
         }
         gl.viewport(0, 0, width, height)
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
@@ -288,7 +239,7 @@ export default function StageVideo({
       gl.deleteBuffer(quad)
       gl.deleteProgram(program)
     }
-  }, [src, width, height, edge, drop])
+  }, [src, width, height, edge])
 
   useEffect(() => {
     const video = videoRef.current
