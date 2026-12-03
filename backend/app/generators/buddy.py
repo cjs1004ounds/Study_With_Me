@@ -15,6 +15,10 @@ MAX_REVIEW_LENGTH = 260
 MAX_STEPS = 5
 MAX_STEP_LENGTH = 40
 
+# 한두 마디를 받는 일은 생각하는 단계를 가장 낮게 잡아서 빨리 받는다. 정리가 필요한 일은 한 단계 위로 잡는다.
+QUICK = "MINIMAL"
+CAREFUL = "LOW"
+
 RULES = """규칙:
 - 한국어로, 위에 적힌 말투를 그대로 지켜서 한두 문장으로 짧게 말한다. 존댓말과 반말을 섞지 않는다.
 - 너는 옆자리에서 같이 공부하는 친구다. 다그치거나 남과 비교하지 않는다.
@@ -30,6 +34,7 @@ TALK_RULES = """- 사용자의 말에 먼저 반응한다.
 - 공부 내용을 물으면 아는 만큼 짧게 답하고, 확실하지 않으면 그렇다고 말한다."""
 
 FINISH_RULES = """- 오늘 공부를 마친 사용자에게 하는 인사다. 오늘 한 일 가운데 하나를 짚어서 말한다.
+- 짧게 쓴다. 한 문장이나 짧은 두 문장, 모두 합쳐 60자 안팎이다.
 - 공부한 시간이 짧거나 끝낸 일이 없어도 나무라지 않는다. 자리에 앉은 것부터 알아준다.
 - 숫자를 지어내지 않는다. 아래에 적힌 것만 말한다."""
 
@@ -104,6 +109,14 @@ class WeekSummary:
         return sum(1 for _, minutes in self.days if minutes > 0)
 
 
+def duration(minutes: int) -> str:
+    """분을 사람이 말하는 식으로 적는다. 예: 246 -> 4시간 6분"""
+    hours, rest = divmod(max(0, minutes), 60)
+    if hours == 0:
+        return f"{rest}분"
+    return f"{hours}시간 {rest}분" if rest else f"{hours}시간"
+
+
 def persona(name: str, profile: CharacterProfile) -> str:
     """캐릭터가 누구인지 모델에게 알려 주는 글"""
     lines = [f'너는 사용자가 공부할 때 옆자리에서 같이 공부하는 캐릭터 "{name}"이다.']
@@ -163,51 +176,55 @@ class GeminiBuddy:
     def reply(self, name: str, profile: CharacterProfile, message: str, history: list[TalkTurn], moment: Moment) -> str:
         """사용자가 건 말에 캐릭터의 말투로 짧게 답한다."""
         system = "\n".join([persona(name, profile), RULES, TALK_RULES])
-        situation = f"지금 상황: {PHASES.get(moment.phase, PHASES['idle'])}, 오늘 공부한 시간 {moment.today_minutes}분"
+        phase = PHASES.get(moment.phase, PHASES["idle"])
+        situation = f"지금 상황: {phase}, 오늘 공부한 시간 {duration(moment.today_minutes)}"
         if moment.current_task:
             situation += f", 지금 하는 일: {moment.current_task}"
         talk = [f"{'나' if turn.mine else name}: {turn.text}" for turn in history]
         talk.append(f"나: {message}")
         request = f"{situation}\n\n대화:\n" + "\n".join(talk) + f"\n\n{name}의 다음 말만 쓴다."
-        return clean_reply(self.client.generate(system, [{"text": request}]), name)
+        return clean_reply(self.client.generate(system, [{"text": request}], QUICK), name)
 
     def finish_remark(self, name: str, profile: CharacterProfile, day: DaySummary) -> str:
         """오늘 공부를 마친 사용자에게 그날 한 일에 맞춰 한마디 한다."""
         system = "\n".join([persona(name, profile), RULES, FINISH_RULES])
-        facts = [f"오늘 공부한 시간: {day.today_minutes}분"]
+        facts = [f"오늘 공부한 시간: {duration(day.today_minutes)}"]
         if day.goal_minutes:
             reached = "채움" if day.today_minutes >= day.goal_minutes else "아직 못 채움"
-            facts.append(f"하루 목표: {day.goal_minutes}분 ({reached})")
+            facts.append(f"하루 목표: {duration(day.goal_minutes)} ({reached})")
         if day.streak_days > 1:
             facts.append(f"연속으로 공부한 날: {day.streak_days}일")
         facts.append("오늘 끝낸 일: " + (", ".join(day.done_tasks) if day.done_tasks else "없음"))
         request = "\n".join(facts) + f"\n\n{name}의 마무리 인사만 쓴다."
-        return clean_reply(self.client.generate(system, [{"text": request}]), name)
+        return clean_reply(self.client.generate(system, [{"text": request}], QUICK), name)
 
     def start_greeting(self, name: str, profile: CharacterProfile, day: DaySummary) -> str:
         """오늘 공부를 시작하는 사용자에게 그날 상황에 맞춰 첫 인사를 한다."""
         system = "\n".join([persona(name, profile), RULES, START_RULES])
-        facts = [f"어제 공부한 시간: {day.yesterday_minutes}분", f"오늘 이미 공부한 시간: {day.today_minutes}분"]
+        facts = [
+            f"어제 공부한 시간: {duration(day.yesterday_minutes)}",
+            f"오늘 이미 공부한 시간: {duration(day.today_minutes)}",
+        ]
         if day.streak_days > 1:
             facts.append(f"연속으로 공부한 날: {day.streak_days}일")
         if day.goal_minutes:
-            facts.append(f"하루 목표: {day.goal_minutes}분")
+            facts.append(f"하루 목표: {duration(day.goal_minutes)}")
         facts.append("남은 할 일(순서대로): " + (", ".join(day.pending_tasks) if day.pending_tasks else "아직 없음"))
         request = "\n".join(facts) + f"\n\n{name}의 첫 인사만 쓴다."
-        return clean_reply(self.client.generate(system, [{"text": request}]), name)
+        return clean_reply(self.client.generate(system, [{"text": request}], QUICK), name)
 
     def week_review(self, name: str, profile: CharacterProfile, week: WeekSummary) -> str:
         """지난 7일의 공부 기록을 캐릭터의 말투로 짧게 돌아본다."""
         system = "\n".join([persona(name, profile), RULES, WEEK_RULES])
         facts = ["지난 7일의 공부 시간:"]
-        facts += [f"- {label}: {minutes}분" for label, minutes in week.days]
-        facts.append(f"합계: {week.total_minutes}분, 공부한 날: 7일 중 {week.active_days}일")
-        facts.append(f"그 전 7일의 합계: {week.previous_minutes}분")
+        facts += [f"- {label}: {duration(minutes)}" for label, minutes in week.days]
+        facts.append(f"합계: {duration(week.total_minutes)}, 공부한 날: 7일 중 {week.active_days}일")
+        facts.append(f"그 전 7일의 합계: {duration(week.previous_minutes)}")
         if week.streak_days > 1:
             facts.append(f"연속으로 공부한 날: {week.streak_days}일")
         request = "\n".join(facts) + f"\n\n{name}의 말만 쓴다."
-        return clean_reply(self.client.generate(system, [{"text": request}]), name, MAX_REVIEW_LENGTH)
+        return clean_reply(self.client.generate(system, [{"text": request}], CAREFUL), name, MAX_REVIEW_LENGTH)
 
     def split_task(self, text: str) -> list[str]:
         """할 일 하나를 작은 단계로 나눈다."""
-        return parse_steps_json(self.client.generate(SPLIT_PROMPT, [{"text": f"할 일: {text}"}]), text)
+        return parse_steps_json(self.client.generate(SPLIT_PROMPT, [{"text": f"할 일: {text}"}], CAREFUL), text)

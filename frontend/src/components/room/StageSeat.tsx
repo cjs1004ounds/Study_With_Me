@@ -40,7 +40,6 @@ export default function StageSeat({ look, mode, still }: Props) {
             width={look.study.width}
             height={look.study.height}
             edge={look.study.edge}
-            drop={SEAT_DROP / scale}
             playing={!resting || !hasRest}
             onError={() => setFailed(true)}
             className={resting && hasRest ? 'is-hidden' : ''}
@@ -52,7 +51,6 @@ export default function StageSeat({ look, mode, still }: Props) {
               width={look.rest.width}
               height={look.rest.height}
               edge={look.rest.edge}
-              drop={SEAT_DROP / scale}
               playing={resting}
               onError={() => setFailed(true)}
               className={resting ? '' : 'is-hidden'}

@@ -16,14 +16,13 @@ export const SEAT_CENTER_X = 800
 export const SIT_HEIGHT = 413
 /**
  * 캐릭터를 책상선보다 이만큼 아래로 내려 앉힌다.
- * 손이 책상 끝에 걸쳐 있으면 종이가 아니라 책상에 쓰는 것처럼 보여서, 손이 공책 위에 놓이도록 내린다.
- * 그만큼 몸도 책상 위로 내려오는데, 손이 지나가는 구간에서는 책상에 기댄 것처럼 두고 그 밖은 책상 뒤로 넘긴다. (StageVideo)
- * 많이 내릴수록 책상선 근처에서 손보는 부분이 커져서 어색해지므로 손이 첫 줄에 닿을 만큼만 내린다.
- * 움직이지 않는 그림은 이렇게 손볼 수 없어서 내리지 않는다.
+ * 영상에서는 손이 책상 뒤쪽 끝에 걸쳐 있어서, 조금 내려야 손이 공책 위에 놓인다.
+ * 몸은 영상의 책상선보다 조금 위에서 끊으므로(StageVideo의 u_cut), 이만큼 내려도 몸의 아랫선은 방의 책상선 근처에 온다.
+ * 더 내리면 몸이 책상 위에 얹힌 것처럼 보인다.
  */
-export const SEAT_DROP = 14
-/** 손이 종이 위에 놓이도록 공책을 책상 끝까지 캐릭터 쪽으로 당긴다. */
-export const NOTEBOOK_SHIFT = 32
+export const SEAT_DROP = 8
+/** 손이 종이 위에 놓이도록 공책을 책상 뒤쪽 끝까지 당긴다. */
+export const NOTEBOOK_SHIFT = 34
 
 export interface Box {
   left: number
