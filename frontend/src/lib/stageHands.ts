@@ -1,15 +1,16 @@
 /**
- * 책상 앞으로 나온 손이 가로로 어디에 있는지 따라간다.
+ * 책상 앞으로 나온 손이 가로로 어디까지 가는지 따라간다.
  *
- * 캐릭터는 책상선보다 조금 아래로 내려 앉히는데, 책상선 아래로 보여도 되는 것은 손과 소매뿐이다.
- * 몸과 머리카락은 책상 뒤에 있어야 하므로, 손이 있는 칸만 책상 앞으로 내보낸다.
- * 손은 글씨를 쓰면서 옆으로 움직이고 기지개를 켤 때는 아예 사라지기 때문에 장면마다 다시 잰다.
+ * 캐릭터는 책상선보다 조금 아래로 내려 앉히는데, 그러면 몸과 머리카락도 책상 위로 내려온다.
+ * 손이 지나가는 구간 안에서는 몸을 책상에 기댄 것처럼 한 줄로 끊고, 구간 밖은 책상 뒤로 넘긴다. (StageVideo)
+ *
+ * 구간을 장면마다 새로 정하면 그 경계가 흔들려서 지지직거린다. 그래서 구간은 넓어지기만 한다.
+ * 손이 글씨를 쓰면서 옆으로 가면 그만큼 넓어지고, 손을 들거나 기지개를 켜도 줄어들지 않는다.
  */
-export interface HandMask {
-  /** 칸마다 손이 책상 앞에 나와 있는지. 255면 나와 있고 0이면 책상 뒤다. */
-  level: Uint8Array
-  /** 칸마다 손이 보이지 않은 채 지나간 횟수 */
-  age: Uint8Array
+export interface HandSpan {
+  /** 구간의 왼쪽 끝과 오른쪽 끝 (영상 픽셀) */
+  lo: number
+  hi: number
 }
 
 /** 손가락 사이나 소매 끝처럼 조금 떨어진 것은 한 덩어리로 본다. */
@@ -17,10 +18,9 @@ const JOIN_GAP = 8
 /** 이보다 좁은 덩어리는 머리카락 끝이나 지우다 남은 점으로 보고 무시한다. */
 const MIN_RUN = 12
 /** 손의 양옆에 두는 여유 */
-const MARGIN = 4
-/** 손을 잠깐 든 것은 떠난 것으로 치지 않는다. 이 횟수만큼은 그대로 둔다. */
-const HOLD = 4
-const GONE = HOLD + 1
+const MARGIN = 6
+/** 구간 밖에서 끊는 자리를 방의 책상선까지 올리는 데 쓰는 너비 (영상 픽셀) */
+export const SPAN_FEATHER = 28
 
 /**
  * 손이 있는지 볼 두 높이 (책상선에서 아래로 몇 칸인지).
@@ -32,23 +32,20 @@ export function reachRows(height: number): [number, number] {
   return [near, far]
 }
 
-export function createHandMask(width: number): HandMask {
-  return { level: new Uint8Array(width), age: new Uint8Array(width).fill(GONE) }
-}
-
 /**
- * 손이 닿아 있는지를 잰 한 줄(0~255)로 칸마다의 값을 고친다.
+ * 손이 닿아 있는지를 잰 한 줄(0~255)에서, 손과 소매를 아우르는 구간을 찾는다. 없으면 null.
  * step은 한 칸이 차지하는 값의 개수다. (색 네 개가 한 칸이면 4)
  */
-export function updateHandMask(mask: HandMask, row: ArrayLike<number>, step = 1): void {
-  const width = mask.level.length
-  const touched = new Uint8Array(width)
+export function findHandSpan(row: ArrayLike<number>, width: number, step = 1): HandSpan | null {
+  let lo = -1
+  let hi = -1
   // 덩어리의 시작과 끝. 가까이 있는 것끼리는 이어 붙인다.
   let start = -1
   let end = -1
   const close = () => {
     if (start >= 0 && end - start + 1 >= MIN_RUN) {
-      touched.fill(1, Math.max(0, start - MARGIN), Math.min(width, end + 1 + MARGIN))
+      if (lo < 0) lo = start
+      hi = end
     }
     start = -1
   }
@@ -59,9 +56,15 @@ export function updateHandMask(mask: HandMask, row: ArrayLike<number>, step = 1)
     end = x
   }
   close()
-  for (let x = 0; x < width; x += 1) {
-    const age = touched[x] ? 0 : Math.min(GONE, mask.age[x] + 1)
-    mask.age[x] = age
-    mask.level[x] = age <= HOLD ? 255 : 0
-  }
+  return lo < 0 ? null : { lo, hi }
+}
+
+/** 지금까지의 구간에 새로 찾은 구간을 더한다. 넓어질 때만 새 값을 돌려주고, 그대로면 받은 것을 그대로 돌려준다. */
+export function widenSpan(span: HandSpan | null, found: HandSpan | null): HandSpan | null {
+  if (!found) return span
+  const lo = found.lo - MARGIN
+  const hi = found.hi + MARGIN
+  if (!span) return { lo, hi }
+  if (lo >= span.lo && hi <= span.hi) return span
+  return { lo: Math.min(span.lo, lo), hi: Math.max(span.hi, hi) }
 }
