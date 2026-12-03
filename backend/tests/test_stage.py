@@ -378,15 +378,14 @@ def test_hand_columns_are_steadied_over_neighbouring_frames():
     assert 0.0 < steady[2, 17] < 1.0
 
 
-def test_finish_seam_cuts_straight_and_keeps_hands():
+def test_finish_seam_keeps_everything_resting_on_the_desk():
     color, alpha, edge = key_frame(sleeve_frame())
-    hands = smooth_hand_columns(hand_columns(alpha, edge)[None, :])[0]
 
-    _, finished = finish_seam(color, alpha, edge, hands)
+    _, finished = finish_seam(color, alpha, edge)
 
-    # 손 아래쪽은 남고, 얕게 걸친 소매 끝은 책상선에서 끊긴다.
+    # 손도, 책상선에 얕게 걸친 소매 끝도 몸에 붙어 있으면 잘리지 않고 남는다.
     assert finished[edge + 8, 285:295].min() > 0.9
-    assert finished[edge:, 405:425].max() == 0.0
+    assert finished[edge, 405:425].min() > 0.9
     # 책상선 위는 건드리지 않는다.
     assert np.array_equal(finished[:edge], alpha[:edge])
 
@@ -405,20 +404,19 @@ def test_finish_seam_can_fill_notches_left_by_older_keying():
     assert filled[80:].max() == 0.0
 
 
-def test_finish_seam_drops_small_shallow_pieces_beside_the_hands():
+def test_finish_seam_drops_specks_that_are_not_attached_to_the_body():
     alpha = np.zeros((300, 200), dtype=np.float32)
     alpha[:200] = 1.0
-    alpha[200:214, 20:60] = 1.0  # 책상 위로 내려온 두 손
-    alpha[200:214, 100:140] = 1.0
-    alpha[200:208, 75:85] = 1.0  # 두 손 사이의 연필 끝
-    alpha[200:208, 150:160] = 1.0  # 손 바깥쪽에 걸친 소매 단추
+    alpha[200:214, 20:60] = 1.0  # 책상 위로 내려온 손
+    alpha[200:203, 150:160] = 1.0  # 책상선에 얕게 걸친 소매 끝
+    alpha[206:210, 100:104] = 1.0  # 몸에서 떨어진 점
     color = np.full((300, 200, 3), 220, dtype=np.uint8)
 
-    _, finished = finish_seam(color, alpha, 200, np.ones(200))
+    _, finished = finish_seam(color, alpha, 200)
 
     assert finished[200:214, 20:60].min() == 1.0
-    assert finished[200:208, 75:85].min() == 1.0
-    assert finished[200:, 150:160].max() == 0.0
+    assert finished[200:203, 150:160].min() == 1.0
+    assert finished[200:, 100:104].max() == 0.0
 
 
 def test_hand_reach_measures_how_far_hands_come_onto_the_desk():

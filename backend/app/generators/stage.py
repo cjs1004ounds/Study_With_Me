@@ -43,13 +43,11 @@ BORDER_ABOVE, BORDER_BELOW = 8, 4
 BORDER_LOOK_UP = 6
 # 책상선 아래로 높이의 이만큼 내려와야 손으로 본다
 HAND_DEPTH = 0.006
-# 책상선 아래에서 밝은 캐릭터 색으로부터 이만큼(픽셀)보다 먼 어두운 점은 지운다. 윤곽선 굵기보다 조금 크게 잡는다.
-DARK_REACH = 3
 # 책상선 아래에서 영상 넓이의 이만큼보다 작은 조각은 뗀다.
 SPECK_SHARE = 0.00006
 
 # 책상선 근처를 이 방식으로 정리한 영상이라는 표시. 화면은 이 표시가 있으면 따로 손보지 않는다.
-SEAM_VERSION = 3
+SEAM_VERSION = 4
 
 _BALL = ndimage.generate_binary_structure(2, 2)
 _yy, _xx = np.mgrid[-3:4, -3:4]
@@ -218,55 +216,41 @@ def smooth_hand_columns(masks: np.ndarray, margin: int = 2, span: int = 2) -> np
 
 
 def finish_seam(
-    color: np.ndarray, alpha: np.ndarray, edge: int, hands: np.ndarray, fill_notches: bool = False
+    color: np.ndarray,
+    alpha: np.ndarray,
+    edge: int,
+    hands: np.ndarray | None = None,
+    fill_notches: bool = False,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """책상선 근처를 정리한다. 손이 아닌 곳은 책상선에서 반듯하게 끊고, 손(hands가 1인 열)만 그 아래까지 남긴다.
+    """책상선 근처를 정리한다.
 
-    fill_notches를 켜면 책상선 바로 위에서 몸이 파인 자리를 메운다. 예전 방식으로 배경을 뺀 영상을 고칠 때 쓴다.
+    그림에서 몸통 뒤쪽은 자홍 책상에 가려져 있으므로, 책상선 아래에 남은 캐릭터 색은 손, 소매, 연필처럼
+    책상 위에 올려 둔 것뿐이다. 그래서 손만 골라 살리지 않고, 몸에 붙어 있는 것은 모두 남긴다.
+    몸에서 떨어진 작은 점(책상 테두리 조각, 잡티)만 뗀다.
+    (예전에는 손이라고 판단한 열만 남겨서, 책상선에 살짝 걸친 소매 끝과 손 아랫부분이 일자로 잘렸다)
+
+    fill_notches를 켜면 책상선 바로 위에서 몸이 파인 자리를 메운다. 예전 방식으로 배경을 뺀 영상을 고칠 때 쓰고,
+    hands(손이 있는 열이 1)가 있으면 손 사이의 빈자리는 메우지 않는다.
     투명한 자리의 색은 이미 가까운 캐릭터 색으로 채워져 있으므로 투명도만 올린다.
     """
     alpha = alpha.copy()
-    keep = hands.astype(np.float32)
     if fill_notches:
+        keep = np.zeros(alpha.shape[1], dtype=np.float32) if hands is None else hands.astype(np.float32)
         height = alpha.shape[0]
         top = max(edge - max(6, round(height * 0.018)), 0)
         body = alpha[top] > 0.5
         for row in range(top + 1, edge):
-            filled = np.where(body, np.maximum(alpha[row], 1.0 - keep), alpha[row])
-            alpha[row] = filled
-    alpha[edge:] *= keep[None, :]
+            alpha[row] = np.where(body, np.maximum(alpha[row], 1.0 - keep), alpha[row])
 
-    # 손 바깥쪽에 걸친 얕은 조각(소매 끝, 단추)은 공책 위의 점처럼 보이므로 뗀다.
-    # 가장 깊이 내려온 손의 절반도 못 내려온 덩어리는 손이 아니다.
-    # 가장 큰 손의 5분의 1도 안 되는 작은 덩어리는 두 손 사이(연필 끝)에 있을 때만 남긴다.
     below = alpha[edge:] > 0.2
     labels, count = ndimage.label(below, _BALL)
     if count:
-        boxes = ndimage.find_objects(labels)
         sizes = ndimage.sum(below, labels, range(1, count + 1))
-        deepest = max(box[0].stop for box in boxes)
-        enough = max(max(3, round(alpha.shape[0] * HAND_DEPTH)), 0.5 * deepest)
         smallest = max(12, round(alpha.size * SPECK_SHARE))
-        big = [box[1] for box, size in zip(boxes, sizes, strict=True) if size >= 0.2 * max(sizes)]
-        left, right = min(part.start for part in big), max(part.stop for part in big)
-
-        def is_hand(box: tuple[slice, slice], size: float) -> bool:
-            if box[0].stop < enough or size < smallest:
-                return False
-            return size >= 0.2 * max(sizes) or (box[1].start >= left and box[1].stop <= right)
-
-        drop = [
-            index for index, (box, size) in enumerate(zip(boxes, sizes, strict=True), start=1) if not is_hand(box, size)
-        ]
-        if drop:
-            alpha[edge:] = np.where(np.isin(labels, drop), 0, alpha[edge:])
-
-    # 책상선 아래에 남은 어두운 덩어리(책상 테두리나 그림자 조각)를 뗀다.
-    # 손의 윤곽선은 밝은 살색 바로 옆이라 남고, 그보다 멀리 떨어진 어두운 점만 지운다.
-    below = color[edge:].astype(np.int16).sum(axis=2) < 210
-    light = (alpha[edge:] > 0.5) & ~below
-    far = ndimage.distance_transform_edt(~light) > DARK_REACH
-    alpha[edge:] = np.where(below & far, 0, alpha[edge:])
+        attached = np.zeros(count + 1, dtype=bool)
+        for index, box in enumerate(ndimage.find_objects(labels), start=1):
+            attached[index] = box is not None and box[0].start <= 1 and sizes[index - 1] >= smallest
+        alpha[edge:] = np.where(attached[labels], alpha[edge:], 0)
     return color, alpha
 
 
@@ -381,16 +365,14 @@ def key_clip(src: Path, out: Path, center_x: float | None = None) -> KeyedClip:
 
     covered = np.zeros((height, width), dtype=bool)
     first_alpha = None
-    hands: list[np.ndarray] = []
+    count = 0
     for frame in _frames(src, width, height):
         _, alpha, _ = key_frame(frame)
         _clean_below(alpha, edge)
         covered |= alpha > 0.15
-        hands.append(hand_columns(alpha, edge))
+        count += 1
         if first_alpha is None:
             first_alpha = alpha
-    count = len(hands)
-    steady_hands = smooth_hand_columns(np.array(hands))
 
     share = float(covered[:edge].mean()) if edge else 0.0
     if not 0.02 < share < 0.85:
@@ -411,10 +393,10 @@ def key_clip(src: Path, out: Path, center_x: float | None = None) -> KeyedClip:
         center_x = float(columns.min() + columns.max()) / 2 if len(columns) else width / 2
 
     def finished_frames():
-        for index, frame in enumerate(_frames(src, width, height)):
+        for frame in _frames(src, width, height):
             color, alpha, _ = key_frame(frame)
             _clean_below(alpha, edge)
-            color, alpha = finish_seam(color, alpha, edge, steady_hands[min(index, count - 1)])
+            color, alpha = finish_seam(color, alpha, edge)
             yield color[y0:y1, x0:x1], alpha[y0:y1, x0:x1]
 
     stacked, first_png = _write_stacked(finished_frames(), out.with_suffix(".mp4"), crop_w, crop_h, fps)
