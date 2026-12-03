@@ -195,7 +195,8 @@ def hand_columns(alpha: np.ndarray, edge: int) -> np.ndarray:
     for index, box in enumerate(ndimage.find_objects(labels), start=1):
         if box is None:
             continue
-        if box[0].stop >= deep and box[1].stop - box[1].start >= max(4, round(width * 0.006)):
+        # 책상선에서 시작해서(몸에 붙어서) 깊이 내려온 것만 손이다. 책상 앞면에 떨어져 있는 선이나 그림자는 아니다.
+        if box[0].start <= 1 and box[0].stop >= deep and box[1].stop - box[1].start >= max(4, round(width * 0.006)):
             columns[box[1]] |= (labels[box] == index).any(axis=0)
     return columns
 
@@ -237,6 +238,27 @@ def finish_seam(
     far = ndimage.distance_transform_edt(~light) > DARK_REACH
     alpha[edge:] = np.where(below & far, 0, alpha[edge:])
     return color, alpha
+
+
+def hand_reach(raw: bytes) -> float:
+    """무대 그림에서 손이 책상선 아래로 얼마나 내려와 있는지 (그림 높이에 대한 비율).
+
+    클수록 손이 책상 위에 깊이 올라와 있어서, 방에서 공책 위에 놓인다. 손을 찾지 못하면 0이다.
+    """
+    with Image.open(BytesIO(raw)) as image:
+        frame = np.asarray(image.convert("RGB"))
+    _, alpha, edge = key_frame(frame)
+    if edge is None:
+        return 0.0
+    _clean_below(alpha, edge)
+    height, width = alpha.shape
+    below = alpha[edge : edge + round(height * 0.15)] > 0.5
+    labels, _ = ndimage.label(below, _BALL)
+    deepest = 0
+    for box in ndimage.find_objects(labels):
+        if box is not None and box[0].start <= 1 and box[1].stop - box[1].start >= max(4, round(width * 0.006)):
+            deepest = max(deepest, box[0].stop)
+    return deepest / height
 
 
 def check_stage_picture(raw: bytes) -> None:

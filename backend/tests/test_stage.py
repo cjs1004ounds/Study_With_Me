@@ -17,6 +17,7 @@ from app.generators.stage import (
     finish_seam,
     fit_stage,
     hand_columns,
+    hand_reach,
     is_stage_picture,
     key_clip,
     key_frame,
@@ -32,7 +33,7 @@ GREEN, MAGENTA = (8, 226, 12), (238, 8, 152)
 SKIN, NAVY, HAIR = (250, 225, 205), (60, 66, 120), (232, 196, 110)
 
 
-def stage_frame(shift: int = 0, green=GREEN, magenta=MAGENTA) -> Image.Image:
+def stage_frame(shift: int = 0, green=GREEN, magenta=MAGENTA, reach: int = 12) -> Image.Image:
     """초록 배경, 테두리가 있는 자홍 책상, 그 뒤에 앉은 캐릭터 한 장면"""
     image = Image.new("RGB", (W, H), green)
     draw = ImageDraw.Draw(image)
@@ -45,8 +46,8 @@ def stage_frame(shift: int = 0, green=GREEN, magenta=MAGENTA) -> Image.Image:
     draw.rectangle([92, DESK_TOP + 22, 548, DESK_TOP + 30], fill=(150, 6, 96))
     draw.line([90, DESK_TOP + 21, 550, DESK_TOP + 21], fill=(15, 15, 15), width=3)
     # 책상 위에 올린 두 손
-    draw.ellipse([278, DESK_TOP - 16, 318, DESK_TOP + 12], fill=SKIN, outline=(20, 20, 20), width=2)
-    draw.ellipse([326, DESK_TOP - 16, 366, DESK_TOP + 12], fill=SKIN, outline=(20, 20, 20), width=2)
+    draw.ellipse([278, DESK_TOP - 16, 318, DESK_TOP + reach], fill=SKIN, outline=(20, 20, 20), width=2)
+    draw.ellipse([326, DESK_TOP - 16, 366, DESK_TOP + reach], fill=SKIN, outline=(20, 20, 20), width=2)
     return image
 
 
@@ -197,18 +198,20 @@ def test_key_clip_rejects_a_video_without_a_desk(tmp_path):
 
 
 class FakePainter:
-    def __init__(self, picture: bytes) -> None:
-        self.picture = picture
+    """정해 둔 그림을 차례로 돌려준다. 다 쓰면 마지막 그림을 계속 돌려준다."""
+
+    def __init__(self, *pictures: bytes) -> None:
+        self.pictures = list(pictures)
         self.calls: list[tuple[bytes, list[bytes]]] = []
 
     def paint(self, template: bytes, sources: list[bytes]) -> bytes:
         self.calls.append((template, sources))
-        return self.picture
+        return self.pictures[min(len(self.calls), len(self.pictures)) - 1]
 
 
-def make_generator(server: FakeFal, painter=None) -> StageGenerator:
+def make_generator(server: FakeFal, painter=None, paint_tries: int = 2) -> StageGenerator:
     client = FalClient("test-key", timeout_sec=5, transport=httpx.MockTransport(server))
-    return StageGenerator(client, MODEL, painter=painter, poll_sec=0)
+    return StageGenerator(client, MODEL, painter=painter, poll_sec=0, paint_tries=paint_tries)
 
 
 def character_png() -> bytes:
@@ -397,3 +400,46 @@ def test_finish_seam_can_fill_notches_left_by_older_keying():
     assert plain[76:80, 10:20].max() == 0.0
     assert filled[76:80, 10:20].min() == 1.0
     assert filled[80:].max() == 0.0
+
+
+def test_hand_reach_measures_how_far_hands_come_onto_the_desk():
+    deep, shallow = hand_reach(png(stage_frame(reach=20))), hand_reach(png(stage_frame(reach=4)))
+
+    assert deep > shallow > 0
+    assert abs(deep - 20 / H) < 0.01
+    assert hand_reach(png(Image.new("RGB", (W, H), GREEN))) == 0.0
+
+
+def test_pictures_with_shallow_hands_are_painted_again_and_the_better_one_is_kept():
+    shallow, deep = png(stage_frame(reach=2)), png(stage_frame(reach=20))
+    painter = FakePainter(shallow, deep)
+
+    figures = make_generator(FakeFal(), painter).make_figures({}, [character_png()], "my-room", 1)
+
+    assert len(painter.calls) == 2
+    assert hand_reach(figures[0]) > 0.04
+
+
+def test_repainting_stops_at_the_limit_and_keeps_the_best_try():
+    painter = FakePainter(png(stage_frame(reach=6)), png(stage_frame(reach=2)))
+
+    figures = make_generator(FakeFal(), painter, paint_tries=2).make_figures({}, [character_png()], "my-room", 1)
+
+    assert len(painter.calls) == 2
+    assert hand_reach(figures[0]) > hand_reach(png(stage_frame(reach=2)))
+
+
+def test_a_good_picture_is_not_painted_again():
+    painter = FakePainter(png(stage_frame(reach=20)))
+
+    make_generator(FakeFal(), painter, paint_tries=3).make_figures({}, [character_png()], "my-room", 1)
+
+    assert len(painter.calls) == 1
+
+
+def test_a_broken_retry_does_not_throw_away_a_usable_picture():
+    painter = FakePainter(png(stage_frame(reach=4)), character_png())
+
+    figures = make_generator(FakeFal(), painter).make_figures({}, [character_png()], "my-room", 1)
+
+    assert is_stage_picture(figures[0])

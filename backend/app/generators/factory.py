@@ -85,6 +85,7 @@ def get_generator() -> Generator:
             painter=painter,
             resolution=settings.fal_resolution,
             duration=settings.fal_duration,
+            paint_tries=settings.stage_paint_tries,
         )
 
     from .fake import FakeGenerator
