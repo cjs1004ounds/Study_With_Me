@@ -129,7 +129,7 @@ export default function StatsPage() {
         </div>
       </dl>
 
-      {canReview && <WeekReview />}
+      {canReview && auth.me?.user && <WeekReview key={auth.me.user.id} userId={auth.me.user.id} />}
 
       <section className="stat-panel">
         <header className="stat-panel-header">
