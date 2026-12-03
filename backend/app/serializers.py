@@ -57,6 +57,7 @@ def character_out(character: Character, storage: Storage) -> CharacterOut:
         personality=character.personality,
         profile=character.profile,
         error=character.error,
-        assets=[asset_out(asset, storage) for asset in character.assets],
+        # 원본 영상은 서버에서만 쓴다.
+        assets=[asset_out(asset, storage) for asset in character.assets if asset.type != AssetType.RAW_LOOP],
         jobs=[JobOut.model_validate(job) for job in character.jobs],
     )

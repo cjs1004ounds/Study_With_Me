@@ -72,7 +72,8 @@ def _icon(first_png: bytes, size: int = 256) -> bytes:
         return buffer.getvalue()
 
 
-def _meta(clip: KeyedClip) -> dict:
+def stage_meta(clip: KeyedClip) -> dict:
+    """화면에서 영상을 방에 앉히는 데 필요한 값"""
     return {
         "width": clip.width,
         "height": clip.height,
@@ -165,12 +166,14 @@ class StageGenerator:
         check_stage_picture(figure_png)
         image_uri = _data_uri(figure_png)
         clips: dict[str, KeyedClip] = {}
+        raws: dict[str, bytes] = {}
         with tempfile.TemporaryDirectory() as tmp:
             tmp_dir = Path(tmp)
             for mode in ("study", "break"):
                 raw = tmp_dir / f"{mode}-raw.mp4"
                 try:
-                    raw.write_bytes(self._clip(image_uri, mode))
+                    raws[mode] = self._clip(image_uri, mode)
+                    raw.write_bytes(raws[mode])
                     # 두 영상이 같은 자리에 앉도록 공부 영상에서 구한 가운데를 휴식 영상에도 쓴다.
                     study = clips.get("study")
                     center = study.center_x + study.offset_x if study else None
@@ -189,5 +192,6 @@ class StageGenerator:
             poster_jpg=jpeg(poster_from(study.first_png)),
             icon_png=_icon(study.first_png),
             cutout_png=study.first_png,
-            cutout_meta={"style": "stage", "study": _meta(study), "break": _meta(rest)},
+            cutout_meta={"style": "stage", "study": stage_meta(study), "break": stage_meta(rest)},
+            raw_clips=raws,
         )

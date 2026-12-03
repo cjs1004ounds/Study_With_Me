@@ -268,6 +268,9 @@ def test_loops_are_keyed_and_described_for_the_room(stage_mp4):
     for mode in ("study", "break"):
         assert set(meta[mode]) == {"width", "height", "edge", "center_x", "fps", "frames", "seam"}
         assert meta[mode]["seam"] == SEAM_VERSION
+    # 배경을 빼기 전의 원본 영상도 넘겨서 남겨 둔다.
+    assert set(loops.raw_clips) == {"study", "break"}
+    assert loops.raw_clips["study"] == stage_mp4
     assert Image.open(BytesIO(loops.cutout_png)).mode == "RGBA"
     assert Image.open(BytesIO(loops.icon_png)).size == (256, 256)
     assert Image.open(BytesIO(loops.poster_jpg)).format == "JPEG"

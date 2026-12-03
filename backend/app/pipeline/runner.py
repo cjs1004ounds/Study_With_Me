@@ -9,7 +9,7 @@ from ..db import SessionLocal
 from ..generators.base import GenerationError
 from ..generators.factory import get_analyzer, get_generator
 from ..models import Asset, AssetType, Character, CharacterStatus, GenerationJob, utcnow
-from ..storage import get_storage, public_key
+from ..storage import get_storage, private_key, public_key
 
 logger = logging.getLogger(__name__)
 
@@ -128,3 +128,12 @@ def _loops(db: Session, character: Character) -> None:
         db.flush()
         asset.storage_key = public_key(f"characters/{character.id}/{asset.id}-{filename}")
         storage.save(asset.storage_key, data, content_type)
+    # 원본 영상은 화면에서 쓰지 않으니 비공개로 둔다.
+    for mode, data in (loops.raw_clips or {}).items():
+        asset = Asset(
+            type=AssetType.RAW_LOOP, storage_key="", content_type="video/mp4", selected=True, meta={"mode": mode}
+        )
+        character.assets.append(asset)
+        db.flush()
+        asset.storage_key = private_key(f"characters/{character.id}/{asset.id}-raw-{mode}.mp4")
+        storage.save(asset.storage_key, data, "video/mp4")

@@ -20,8 +20,22 @@ S = CharacterStatus
 # 각 단계를 다시 실행할 때 지워야 하는 결과물
 STEP_OUTPUTS = {
     "analyze": (),
-    "figure": (AssetType.FIGURE, AssetType.STUDY_LOOP, AssetType.BREAK_LOOP, AssetType.POSTER, AssetType.ICON),
-    "loops": (AssetType.STUDY_LOOP, AssetType.BREAK_LOOP, AssetType.POSTER, AssetType.ICON, AssetType.CUTOUT),
+    "figure": (
+        AssetType.FIGURE,
+        AssetType.STUDY_LOOP,
+        AssetType.BREAK_LOOP,
+        AssetType.POSTER,
+        AssetType.ICON,
+        AssetType.RAW_LOOP,
+    ),
+    "loops": (
+        AssetType.STUDY_LOOP,
+        AssetType.BREAK_LOOP,
+        AssetType.POSTER,
+        AssetType.ICON,
+        AssetType.CUTOUT,
+        AssetType.RAW_LOOP,
+    ),
 }
 
 STEP_STATUS = {"analyze": S.ANALYZING, "figure": S.GENERATING_FIGURE, "loops": S.GENERATING_LOOPS}
