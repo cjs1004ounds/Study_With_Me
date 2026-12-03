@@ -12,13 +12,14 @@ interface Saved {
   name: string
 }
 
-const KEY = 'stats.review'
+/** 한 브라우저를 여러 사람이 쓸 수 있어서 사용자마다 따로 남긴다. */
+const keyFor = (userId: string) => `stats.review.${userId}`
 
 /** 같이 공부한 캐릭터가 지난 일주일을 짧게 돌아봐 준다. 하루에 한 번 받고, 받은 글은 브라우저에 남긴다. */
-export default function WeekReview() {
+export default function WeekReview({ userId }: { userId: string }) {
   const [today] = useState(() => dayKey(new Date()))
   const [saved, setSaved] = useState<Saved | null>(() => {
-    const stored = loadJSON<Saved | null>(KEY, null)
+    const stored = loadJSON<Saved | null>(keyFor(userId), null)
     return stored && stored.day === today && stored.text ? stored : null
   })
   const [status, setStatus] = useState<'idle' | 'loading' | 'empty'>('idle')
@@ -32,7 +33,7 @@ export default function WeekReview() {
         return
       }
       const next = { day: today, text: result.text, name: result.character_name ?? '램플링' }
-      saveJSON(KEY, next)
+      saveJSON(keyFor(userId), next)
       setSaved(next)
       setStatus('idle')
     } catch {

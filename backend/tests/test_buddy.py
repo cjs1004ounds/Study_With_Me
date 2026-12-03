@@ -87,6 +87,14 @@ def test_long_reply_is_cut_at_a_sentence_end():
     assert reply.endswith("냥.")
 
 
+def test_long_reply_is_not_cut_inside_a_word():
+    # 문장 부호가 없으면 길이에서 자르고, "요"나 "다" 글자에서 끊지 않는다.
+    first = "오늘은 공부하다가 요리 이야기를 꽤 길게 했다냥."
+    reply = clean_reply(first + " " + "요리는 즐겁고 " * 40, "나비")
+
+    assert reply == first
+
+
 def test_empty_reply_is_an_error():
     with pytest.raises(GenerationError):
         clean_reply('  ""  ', "나비")

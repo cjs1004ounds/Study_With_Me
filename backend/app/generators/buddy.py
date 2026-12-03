@@ -127,8 +127,8 @@ def clean_reply(text: str, name: str, limit: int = MAX_REPLY_LENGTH) -> str:
     if not reply:
         raise GenerationError("대답을 받아 오지 못했어요. 다시 말을 걸어 주세요.")
     if len(reply) > limit:
-        # 문장이 끝나는 곳에서 자른다. 없으면 길이에서 자른다.
-        cut = max(reply.rfind(mark, 0, limit) for mark in (".", "!", "?", "~", "요", "다"))
+        # 문장 부호에서 자른다. 없으면 길이에서 자른다.
+        cut = max(reply.rfind(mark, 0, limit) for mark in (".", "!", "?", "~", "…"))
         reply = reply[: cut + 1] if cut >= 20 else reply[:limit]
     return reply
 

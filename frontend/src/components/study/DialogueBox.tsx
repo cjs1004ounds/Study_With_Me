@@ -63,13 +63,24 @@ function Line({ name, text, onOpenLog, onReply }: { name: string; text: string; 
   }
 
   return (
-    <div className={`dialogue ${visible ? 'is-visible' : ''}`} aria-hidden="true">
-      <span className="dialogue-name">{name}</span>
-      <button type="button" className="dialogue-text" onClick={advance} tabIndex={visible ? 0 : -1}>
-        <span>{letters.slice(0, shown).join('')}</span>
+    <div className={`dialogue ${visible ? 'is-visible' : ''}`} aria-hidden={!visible}>
+      {/* 한 자씩 나오는 글자는 읽어 주는 도구에서 숨긴다. 문장은 위에서 한 번에 알려 준다. 단추는 읽히게 둔다. */}
+      <span className="dialogue-name" aria-hidden="true">
+        {name}
+      </span>
+      <button
+        type="button"
+        className="dialogue-text"
+        onClick={advance}
+        tabIndex={visible ? 0 : -1}
+        aria-label={done ? '대화창 닫기' : '글자 다 보기'}
+      >
+        <span aria-hidden="true">{letters.slice(0, shown).join('')}</span>
         {/* 아직 나오지 않은 글자도 자리를 차지하게 해서 상자 크기가 바뀌지 않게 한다. */}
-        <span className="dialogue-rest">{letters.slice(shown).join('')}</span>
-        <span className={`dialogue-next ${done ? 'is-on' : ''}`} />
+        <span className="dialogue-rest" aria-hidden="true">
+          {letters.slice(shown).join('')}
+        </span>
+        <span className={`dialogue-next ${done ? 'is-on' : ''}`} aria-hidden="true" />
       </button>
       {onReply && (
         <button
