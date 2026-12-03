@@ -813,9 +813,11 @@ function handwritingPath(x1: number, x2: number, baseY: number, seed: number): s
 
 /** 집중한 만큼 공책에 글씨가 채워진다. */
 function Writing({ progress, noteShift }: { progress: number; noteShift: number }) {
+  // 공책을 당겨 둔 방에서는 첫 줄이 손 밑에 깔려서 글씨가 조각처럼 보인다. 둘째 줄부터 쓴다.
+  const rows = noteShift > 0 ? NOTE_LINES.slice(1) : NOTE_LINES
   const lines = [
-    ...NOTE_LINES.map((lineY) => ({ y: lineY, x1: notebookEdge(lineY, 'left') + 34, x2: NOTEBOOK.spine - 16 })),
-    ...NOTE_LINES.map((lineY) => ({ y: lineY, x1: NOTEBOOK.spine + 16, x2: notebookEdge(lineY, 'right') - 16 })),
+    ...rows.map((lineY) => ({ y: lineY, x1: notebookEdge(lineY, 'left') + 34, x2: NOTEBOOK.spine - 16 })),
+    ...rows.map((lineY) => ({ y: lineY, x1: NOTEBOOK.spine + 16, x2: notebookEdge(lineY, 'right') - 16 })),
   ]
   const total = lines.length
   return (

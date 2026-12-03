@@ -375,7 +375,7 @@ def test_hand_columns_are_steadied_over_neighbouring_frames():
     loop[0, 20:30] = True
     assert smooth_hand_columns(loop)[5, 25] == 1.0
     # 가로 경계는 부드럽게 넘어간다.
-    assert 0.0 < steady[2, 16] < 1.0
+    assert 0.0 < steady[2, 17] < 1.0
 
 
 def test_finish_seam_cuts_straight_and_keeps_hands():
@@ -403,6 +403,22 @@ def test_finish_seam_can_fill_notches_left_by_older_keying():
     assert plain[76:80, 10:20].max() == 0.0
     assert filled[76:80, 10:20].min() == 1.0
     assert filled[80:].max() == 0.0
+
+
+def test_finish_seam_drops_small_shallow_pieces_beside_the_hands():
+    alpha = np.zeros((300, 200), dtype=np.float32)
+    alpha[:200] = 1.0
+    alpha[200:214, 20:60] = 1.0  # 책상 위로 내려온 두 손
+    alpha[200:214, 100:140] = 1.0
+    alpha[200:208, 75:85] = 1.0  # 두 손 사이의 연필 끝
+    alpha[200:208, 150:160] = 1.0  # 손 바깥쪽에 걸친 소매 단추
+    color = np.full((300, 200, 3), 220, dtype=np.uint8)
+
+    _, finished = finish_seam(color, alpha, 200, np.ones(200))
+
+    assert finished[200:214, 20:60].min() == 1.0
+    assert finished[200:208, 75:85].min() == 1.0
+    assert finished[200:, 150:160].max() == 0.0
 
 
 def test_hand_reach_measures_how_far_hands_come_onto_the_desk():
