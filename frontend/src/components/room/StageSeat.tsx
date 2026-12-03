@@ -23,11 +23,12 @@ export default function StageSeat({ look, mode, still }: Props) {
   const hasRest = Boolean(look.rest.url) && look.rest.url !== look.study.url
   const showVideo = !still && !failed && Boolean(look.study.url)
 
+  // 책상 위에 얹힌 소매와 손 바로 아래에 옅은 그림자를 깔아서, 공책 위에 놓인 것처럼 보이게 한다.
   const shadow = {
-    left: `${((studyBox.left + studyBox.width * 0.2) / ROOM_W) * 100}%`,
-    top: `${((DESK_EDGE_Y + SEAT_DROP - 16) / ROOM_H) * 100}%`,
-    width: `${((studyBox.width * 0.6) / ROOM_W) * 100}%`,
-    height: `${(40 / ROOM_H) * 100}%`,
+    left: `${((studyBox.left + studyBox.width * 0.18) / ROOM_W) * 100}%`,
+    top: `${((DESK_EDGE_Y + SEAT_DROP - 6) / ROOM_H) * 100}%`,
+    width: `${((studyBox.width * 0.64) / ROOM_W) * 100}%`,
+    height: `${(34 / ROOM_H) * 100}%`,
   }
 
   return (

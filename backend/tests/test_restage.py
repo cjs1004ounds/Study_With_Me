@@ -103,10 +103,10 @@ def test_restage_fixes_the_desk_line_and_marks_the_clips(stage_character, tmp_pa
         assert not restage.needs_restage(character)
 
         alpha = decode_alpha(storage.read(loop.storage_key), tmp_path)
-        # 파인 자리는 메워지고, 손은 남고, 얕게 걸친 소매 끝은 책상선에서 끊긴다.
+        # 파인 자리는 메워지고, 손과 얕게 걸친 소매 끝은 몸에 붙어 있으니 남는다.
         assert alpha[EDGE - 3, 52:60].min() > 0.8
         assert alpha[EDGE + 6, 23:31].min() > 0.8
-        assert alpha[EDGE:, 41:47].max() < 0.2
+        assert alpha[EDGE, 41:47].min() > 0.8
         # 옛 파일은 지운다.
         with pytest.raises(FileNotFoundError):
             storage.read(old_keys[AssetType.STUDY_LOOP])
