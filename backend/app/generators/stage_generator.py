@@ -22,6 +22,7 @@ from .stage import (
     KeyedClip,
     check_stage_picture,
     fit_stage,
+    hand_reach,
     is_stage_picture,
     key_clip,
     poster_from,
@@ -29,6 +30,10 @@ from .stage import (
 )
 
 logger = logging.getLogger(__name__)
+
+# 무대 그림에서 손이 책상선 아래로 이만큼(그림 높이에 대한 비율) 내려와 있으면 다시 그리지 않는다.
+# 지금까지 받은 그림은 1.8~2.1%였고, 그때 손끝이 공책 위쪽 끝에 겨우 걸쳤다.
+MIN_HAND_REACH = 0.03
 
 _KEEP = (
     "The desk stays a perfectly flat solid magenta and the background stays a perfectly flat solid green, "
@@ -87,12 +92,14 @@ class StageGenerator:
         model: str,
         painter: Painter | None = None,
         resolution: str = "768P",
+        paint_tries: int = 2,
         duration: float = 5,
         poll_sec: float = 3.0,
     ) -> None:
         self.client = client
         self.model = model
         self.painter = painter
+        self.paint_tries = max(1, paint_tries)
         self.resolution = resolution
         self.duration = duration
         self.poll_sec = poll_sec
@@ -109,14 +116,30 @@ class StageGenerator:
             )
 
         template = stage_template()
-        figures = []
-        for _ in range(max(1, count)):
+        return [self._paint_one(template, sources) for _ in range(max(1, count))]
+
+    def _paint_one(self, template: bytes, sources: list[bytes]) -> bytes:
+        """그림을 그리고, 손이 책상 위로 충분히 올라오지 않았으면 정해 둔 횟수만큼 다시 그린다.
+
+        손이 책상 끝에 겨우 걸친 그림으로 영상을 만들면 방에서 손이 공책 위에 놓이지 않는다.
+        영상은 비싸고 그림은 싸서, 영상을 만들기 전에 그림에서 고른다. 끝까지 모자라면 가장 나은 그림을 쓴다.
+        """
+        best, best_reach = b"", -1.0
+        for attempt in range(1, self.paint_tries + 1):
             drawn = self.painter.paint(template, sources)
             if not is_stage_picture(drawn):
                 logger.warning("painter returned a picture without the green background and magenta desk")
+                if best:
+                    continue
                 raise GenerationError("그림이 정해 둔 모양으로 나오지 않았어요. 다시 그려 주세요.")
-            figures.append(fit_stage(drawn))
-        return figures
+            fitted = fit_stage(drawn)
+            reach = hand_reach(fitted)
+            logger.info("stage picture %d: hands reach %.3f below the desk line", attempt, reach)
+            if reach > best_reach:
+                best, best_reach = fitted, reach
+            if reach >= MIN_HAND_REACH:
+                break
+        return best
 
     def _clip(self, image_uri: str, mode: str) -> bytes:
         result = self.client.run(

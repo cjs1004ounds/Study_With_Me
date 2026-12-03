@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     gemini_image_timeout_sec: float = 180.0
     # 한 번에 그릴 무대 그림 수. 한 장마다 비용이 든다.
     stage_figure_count: int = 1
+    # 무대 그림에서 손이 책상 위로 충분히 올라오지 않았을 때 그려 보는 횟수 (처음 포함). 한 번에 0.08달러쯤 든다.
+    stage_paint_tries: int = 2
 
     # 이미지, 영상 생성: fake(임시 장면), comfyui(GPU 데스크톱), fal(올린 장면 그림을 외부 API로 영상화),
     # stage(캐릭터 그림을 책상에 앉은 모습으로 그리고, 영상에서 배경을 빼서 방에 앉힘)
