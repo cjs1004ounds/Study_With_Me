@@ -1,6 +1,6 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
 
-import { CUT_ABOVE_EDGE, reachRows } from '../../lib/stageHands'
+import { seamRows } from '../../lib/stageHands'
 
 /**
  * 색과 투명도를 위아래로 쌓은 영상을 합쳐서 투명한 영상으로 그린다.
@@ -26,10 +26,16 @@ void main() {
 // 지지직거림을 줄이는 방법 두 가지.
 // 1. 투명도는 최근 세 장면(u_old, u_mid, u_new)의 가운데값을 쓴다. 영상에서 배경을 뺀 경계가 한 장면만
 //    튀었다 돌아오는 일이 많은데, 가운데값은 그런 값을 버린다. 움직임은 그대로 따라간다. 색은 가운데 장면의 것을 쓴다.
-// 2. 책상선은 반듯한 한 줄로 끊는다.
-//    영상에서 책상을 뺀 경계는 장면마다 한두 칸씩 흔들리므로, 그보다 조금 위(u_cut)에서 몸과 머리카락을 끊는다.
+// 2. 몸의 아랫선을 책상선에 반듯하게 맞춘다.
+//    영상에서 책상을 뺀 경계는 책상선 바로 위 몇 줄에서 들쭉날쭉하고 장면마다 흔들린다.
+//    어두운 옷은 책상 테두리와 구분이 안 돼서 그 자리가 네모나게 파이기도 한다.
+//    그 몇 줄(u_top ~ u_line)은 바로 위의 그림을 조금 늘여서 메우고, 책상선(u_line)에서 반듯하게 끊는다.
 //    책상이 가리는 자리라서 반듯하게 끊겨도 잘린 것처럼 보이지 않는다.
-//    책상 앞으로 나온 손과 소매만 그 아래까지 그린다. 손이 있는지는 가로로 조금 뭉개서 봐서 계단처럼 끊기지 않게 한다.
+// 3. 책상 앞으로 나온 손만 책상선 아래까지 그린다.
+//    손인지는 책상선 아래로 얼마나 깊이 내려왔는지로 본다. 손은 깊이 내려오고, 소매 끝이나 단추는 얕게 걸친다.
+//    얕게 걸친 것은 책상선에서 정리해서 소매 끝이 들쭉날쭉해 보이지 않게 한다.
+//    깊이는 가로로 조금 뭉개서, 손의 양옆이 계단이 아니라 비스듬히 이어지게 한다.
+//    연필 끝처럼 좁아도 아주 깊이 내려온 것은 뭉개면 사라지므로 따로 본다.
 const FRAGMENT = `
 precision mediump float;
 varying vec2 v_uv;
@@ -40,8 +46,10 @@ uniform float u_texel;
 uniform float u_edge;
 uniform float u_row;
 uniform float u_col;
-uniform float u_cut;
-uniform vec2 u_reach;
+uniform float u_top;
+uniform float u_line;
+uniform float u_unit;
+uniform float u_reveal;
 
 float matte(vec2 uv) {
   vec2 at = vec2(uv.x, clamp(0.5 + uv.y * 0.5, 0.5 + u_texel, 1.0));
@@ -56,22 +64,38 @@ float softMatte(vec2 uv) {
   return 0.25 * (matte(uv + d) + matte(uv - d) + matte(uv + vec2(d.x, -d.y)) + matte(uv + vec2(-d.x, d.y)));
 }
 
-float reach(float x) {
-  return min(matte(vec2(x, u_edge + u_reach.x)), matte(vec2(x, u_edge + u_reach.y)));
+vec3 colorAt(vec2 uv) {
+  return texture2D(u_mid, vec2(uv.x, clamp(uv.y * 0.5, 0.0, 0.5 - u_texel))).rgb;
+}
+
+// 책상선 아래로 몇 칸 내려왔는지 (0~8)
+float depth(float x) {
+  float d = 0.0;
+  for (int k = 1; k <= 8; k++) {
+    d += step(0.5, matte(vec2(x, u_edge + float(k) * u_unit)));
+  }
+  return d;
 }
 
 void main() {
-  float keep = 1.0;
-  if (u_edge > 0.0 && v_uv.y > u_cut - u_row) {
-    float x = v_uv.x;
-    float step3 = 3.0 * u_col;
-    float hand = (reach(x - 2.0 * step3) + reach(x - step3) + reach(x) + reach(x + step3) + reach(x + 2.0 * step3)) / 5.0;
-    float line = mix(u_cut, 1.0 + u_row, smoothstep(0.2, 0.8, hand));
-    keep = 1.0 - smoothstep(line - 0.5 * u_row, line + 0.5 * u_row, v_uv.y);
+  vec2 uv = v_uv;
+  float alpha = smoothstep(0.25, 0.8, softMatte(uv));
+  vec3 color = colorAt(uv);
+  if (u_edge > 0.0 && uv.y > u_top) {
+    float s = 3.0 * u_col;
+    float here = depth(uv.x);
+    float around = (depth(uv.x - 2.0 * s) + depth(uv.x - s) + here + depth(uv.x + s) + depth(uv.x + 2.0 * s)) / 5.0;
+    float hand = max(smoothstep(3.5, 5.5, around), smoothstep(5.5, 7.5, here));
+    if (uv.y <= u_line) {
+      // 책상선 바로 위: 손이 아닌 자리는 윗부분으로 메운다. 위로 조금만 거슬러 올라가서 읽어야 비스듬한 선이 꺾여 보이지 않는다.
+      vec2 above = vec2(uv.x, u_top - (uv.y - u_top) * 0.35);
+      alpha = mix(smoothstep(0.25, 0.8, softMatte(above)), alpha, hand);
+      color = mix(colorAt(above), color, hand);
+    }
+    // 책상선 아래: 손은 깊이 내려온 만큼 보여 주고, 나머지는 책상선에서 끊는다.
+    float line = u_line + hand * u_reveal;
+    alpha *= 1.0 - smoothstep(line - 0.5 * u_row, line + 0.5 * u_row, uv.y);
   }
-  float colorY = clamp(v_uv.y * 0.5, 0.0, 0.5 - u_texel);
-  vec3 color = texture2D(u_mid, vec2(v_uv.x, colorY)).rgb;
-  float alpha = smoothstep(0.25, 0.8, softMatte(v_uv)) * keep;
   gl_FragColor = vec4(color * alpha, alpha);
 }`
 
@@ -164,11 +188,11 @@ export default function StageVideo({
     gl.uniform1f(gl.getUniformLocation(program, 'u_edge'), edge > 0 ? edge / height : 0)
     gl.uniform1f(gl.getUniformLocation(program, 'u_row'), 1 / height)
     gl.uniform1f(gl.getUniformLocation(program, 'u_col'), 1 / width)
-    // 영상의 책상선 바로 위 몇 줄은 장면마다 흔들린다. 그 위에서 끊는다.
-    gl.uniform1f(gl.getUniformLocation(program, 'u_cut'), (edge - CUT_ABOVE_EDGE) / height)
-    // 책상선 아래 두 높이에 모두 무언가 있으면 손으로 본다. 영상 크기가 달라도 같은 비율로 잰다.
-    const [near, far] = reachRows(height)
-    gl.uniform2f(gl.getUniformLocation(program, 'u_reach'), near / height, far / height)
+    const seam = seamRows(height)
+    gl.uniform1f(gl.getUniformLocation(program, 'u_top'), (edge - seam.fill) / height)
+    gl.uniform1f(gl.getUniformLocation(program, 'u_line'), (edge - 1) / height)
+    gl.uniform1f(gl.getUniformLocation(program, 'u_unit'), seam.unit / height)
+    gl.uniform1f(gl.getUniformLocation(program, 'u_reveal'), seam.reveal / height)
     gl.clearColor(0, 0, 0, 0)
 
     // 새 장면을 넣고, 오래된 것부터 차례로 0, 1, 2번 자리에 건다.

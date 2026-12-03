@@ -1,24 +1,28 @@
 /**
  * 영상 캐릭터의 책상선 근처를 그릴 때 쓰는 값들. (StageVideo)
  *
- * 몸과 머리카락은 책상선에서 반듯하게 끊고, 책상 앞으로 나온 손과 소매만 그 아래까지 그린다.
+ * 몸의 아랫선은 책상선에 반듯하게 맞추고, 책상 앞으로 깊이 나온 손만 그 아래까지 그린다.
  */
+export interface SeamRows {
+  /** 책상선 위로 이만큼은 영상을 그대로 쓰지 않고 그 윗부분으로 메운다 (영상 픽셀). 경계가 들쭉날쭉한 줄들이다. */
+  fill: number
+  /** 책상선 아래로 얼마나 내려왔는지 잴 때의 한 칸 (영상 픽셀). 여덟 칸까지 잰다. */
+  unit: number
+  /** 손이 있는 자리에서 책상선 아래로 보여 주는 높이 (영상 픽셀) */
+  reveal: number
+}
 
 /**
- * 영상의 책상선보다 이만큼 위에서 몸을 끊는다 (영상 픽셀).
- * 영상에서 책상을 뺀 경계는 책상선 바로 위 몇 줄에서 장면마다 흔들려서, 그 줄들이 보이지 않게 한다.
- */
-export const CUT_ABOVE_EDGE = 6
-
-/**
- * 손이 있는지 볼 두 높이 (책상선에서 아래로 몇 칸인지).
+ * 영상 높이에 맞춰 값을 정한다. 높이 626짜리 영상에서 재서 정한 비율이다.
  *
- * 책상선 바로 아래를 본다. 몸은 책상에 가려서 책상선 아래로는 거의 내려오지 않으므로(재 보니 0.2%),
- * 얕게 봐도 손과 구분된다. 깊이 보면 안 된다. 그림에 따라 손이 책상선 아래로 몇 칸밖에 내려오지 않는데,
- * 그런 손을 몸으로 잘못 봐서 손가락까지 책상선에서 잘라 버린다.
+ * - 몸의 경계는 책상선 위 9줄쯤까지 들쭉날쭉했다. 어두운 소매는 8줄 높이로 네모나게 파여 있었다.
+ * - 손은 책상선 아래로 6~12줄, 소매 끝과 단추는 3~4줄 내려와 있었다. 그 사이(3.5~5.5칸)에서 손으로 넘어간다.
  */
-export function reachRows(height: number): [number, number] {
-  const near = Math.max(1, Math.round(height * 0.002))
-  const far = near + Math.max(1, Math.round(height * 0.002))
-  return [near, far]
+export function seamRows(height: number): SeamRows {
+  const unit = Math.max(1, height * 0.0016)
+  return {
+    fill: Math.max(6, Math.round(height * 0.018)),
+    unit,
+    reveal: Math.round(unit * 18),
+  }
 }
