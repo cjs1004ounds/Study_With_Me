@@ -12,10 +12,13 @@ export const CUT_ABOVE_EDGE = 6
 
 /**
  * 손이 있는지 볼 두 높이 (책상선에서 아래로 몇 칸인지).
- * 책상선 바로 아래는 지우다 남은 선이 있을 수 있어서 조금 띄우고, 손등 높이 안에서 두 곳을 본다.
+ *
+ * 책상선 바로 아래를 본다. 몸은 책상에 가려서 책상선 아래로는 거의 내려오지 않으므로(재 보니 0.2%),
+ * 얕게 봐도 손과 구분된다. 깊이 보면 안 된다. 그림에 따라 손이 책상선 아래로 몇 칸밖에 내려오지 않는데,
+ * 그런 손을 몸으로 잘못 봐서 손가락까지 책상선에서 잘라 버린다.
  */
 export function reachRows(height: number): [number, number] {
-  const near = Math.max(2, Math.round(height * 0.006))
-  const far = Math.max(near + 2, Math.round(height * 0.014))
+  const near = Math.max(1, Math.round(height * 0.002))
+  const far = near + Math.max(1, Math.round(height * 0.002))
   return [near, far]
 }
