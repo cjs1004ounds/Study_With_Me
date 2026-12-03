@@ -20,6 +20,9 @@ void main() {
 // 두 절반의 경계에서 색이 섞이지 않게 반 칸씩 안쪽에서 읽는다.
 // 압축 때문에 투명도 양 끝이 흐려지므로 조금 조여서 바깥은 완전히 투명하게, 안쪽은 완전히 불투명하게 만든다.
 //
+// 영상의 투명도는 칸마다 거의 켜짐 아니면 꺼짐이라서 그대로 쓰면 비스듬한 윤곽선이 계단처럼 보인다.
+// 그래서 칸의 네 모서리에서 읽어 둘레 칸과 섞는다. (모서리에서 읽으면 그림이 네 칸을 고르게 섞어 준다)
+//
 // 지지직거림을 줄이는 방법 두 가지.
 // 1. 투명도는 최근 세 장면(u_old, u_mid, u_new)의 가운데값을 쓴다. 영상에서 배경을 뺀 경계가 한 장면만
 //    튀었다 돌아오는 일이 많은데, 가운데값은 그런 값을 버린다. 움직임은 그대로 따라간다. 색은 가운데 장면의 것을 쓴다.
@@ -55,6 +58,11 @@ float matte(vec2 uv) {
   return max(min(a, b), min(max(a, b), c));
 }
 
+float softMatte(vec2 uv) {
+  vec2 d = vec2(0.5 * u_col, 0.5 * u_row);
+  return 0.25 * (matte(uv + d) + matte(uv - d) + matte(uv + vec2(d.x, -d.y)) + matte(uv + vec2(-d.x, d.y)));
+}
+
 float reach(float x) {
   return min(matte(vec2(x, u_edge + u_reach.x)), matte(vec2(x, u_edge + u_reach.y)));
 }
@@ -77,7 +85,7 @@ void main() {
   }
   float colorY = clamp(v_uv.y * 0.5, 0.0, 0.5 - u_texel);
   vec3 color = texture2D(u_mid, vec2(v_uv.x, colorY)).rgb;
-  float alpha = smoothstep(0.06, 0.94, matte(v_uv)) * keep;
+  float alpha = smoothstep(0.25, 0.8, softMatte(v_uv)) * keep;
   gl_FragColor = vec4(color * alpha, alpha);
 }`
 
