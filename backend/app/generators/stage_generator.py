@@ -18,6 +18,7 @@ from .base import GenerationError, LoopSet
 from .fal import FalClient, _data_uri
 from .media import jpeg
 from .stage import (
+    SEAM_VERSION,
     KeyedClip,
     check_stage_picture,
     fit_stage,
@@ -74,6 +75,8 @@ def _meta(clip: KeyedClip) -> dict:
         "center_x": round(clip.center_x, 1),
         "fps": round(clip.fps, 3),
         "frames": clip.frames,
+        # 책상선 근처를 정리해 둔 영상이라는 표시. 화면은 이 표시가 없을 때만 따로 손본다.
+        "seam": SEAM_VERSION,
     }
 
 

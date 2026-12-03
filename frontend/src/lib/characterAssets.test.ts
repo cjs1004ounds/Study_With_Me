@@ -74,6 +74,13 @@ describe('lookFromCutout', () => {
     })
   })
 
+  it('책상선 근처까지 정리해 둔 영상인지 읽는다', () => {
+    const look = lookFromCutout(cutout({ style: 'stage', study: { ...clip, seam: 2 }, break: clip }))
+
+    expect(look?.kind === 'stage' && look.study.finished).toBe(true)
+    expect(look?.kind === 'stage' && look.rest.finished).toBeUndefined()
+  })
+
   it('목록에서는 영상 주소 없이 그림만으로 쓴다', () => {
     const look = lookFromCutout(cutout({ style: 'stage', study: clip, break: clip }))
 

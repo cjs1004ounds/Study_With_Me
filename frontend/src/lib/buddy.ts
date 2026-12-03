@@ -31,6 +31,8 @@ export interface StageClip {
   edge: number
   /** 캐릭터 가운데의 가로 위치 */
   centerX: number
+  /** 배경을 뺄 때 책상선 근처까지 정리해 둔 영상인지. 아니면 화면에서 따로 손본다. */
+  finished?: boolean
 }
 
 /**

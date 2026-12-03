@@ -26,6 +26,7 @@ void main() {
 // 지지직거림을 줄이는 방법 두 가지.
 // 1. 투명도는 최근 세 장면(u_old, u_mid, u_new)의 가운데값을 쓴다. 영상에서 배경을 뺀 경계가 한 장면만
 //    튀었다 돌아오는 일이 많은데, 가운데값은 그런 값을 버린다. 움직임은 그대로 따라간다. 색은 가운데 장면의 것을 쓴다.
+// 서버에서 책상선 근처까지 정리한 영상(u_finished)은 2, 3을 건너뛴다. 아래는 그 전에 만든 영상을 위한 것이다.
 // 2. 몸의 아랫선을 책상선에 반듯하게 맞춘다.
 //    영상에서 책상을 뺀 경계는 책상선 바로 위 몇 줄에서 들쭉날쭉하고 장면마다 흔들린다.
 //    어두운 옷은 책상 테두리와 구분이 안 돼서 그 자리가 네모나게 파이기도 한다.
@@ -50,6 +51,7 @@ uniform float u_top;
 uniform float u_line;
 uniform float u_unit;
 uniform float u_reveal;
+uniform float u_finished;
 
 float matte(vec2 uv) {
   vec2 at = vec2(uv.x, clamp(0.5 + uv.y * 0.5, 0.5 + u_texel, 1.0));
@@ -81,7 +83,7 @@ void main() {
   vec2 uv = v_uv;
   float alpha = smoothstep(0.25, 0.8, softMatte(uv));
   vec3 color = colorAt(uv);
-  if (u_edge > 0.0 && uv.y > u_top) {
+  if (u_finished < 0.5 && u_edge > 0.0 && uv.y > u_top) {
     float s = 3.0 * u_col;
     float here = depth(uv.x);
     float around = (depth(uv.x - 2.0 * s) + depth(uv.x - s) + here + depth(uv.x + s) + depth(uv.x + 2.0 * s)) / 5.0;
@@ -106,6 +108,8 @@ interface Props {
   height: number
   /** 영상에서 책상 뒤쪽 선의 높이(픽셀) */
   edge?: number
+  /** 서버에서 책상선 근처까지 정리해 둔 영상이면 화면에서 따로 손보지 않는다. */
+  finished?: boolean
   playing: boolean
   /** 영상을 그릴 수 없을 때 (예: 저장소가 다른 사이트에서 읽는 것을 허락하지 않을 때) */
   onError?: () => void
@@ -131,6 +135,7 @@ export default function StageVideo({
   width,
   height,
   edge = 0,
+  finished = false,
   playing,
   onError,
   className,
@@ -188,6 +193,7 @@ export default function StageVideo({
     gl.uniform1f(gl.getUniformLocation(program, 'u_edge'), edge > 0 ? edge / height : 0)
     gl.uniform1f(gl.getUniformLocation(program, 'u_row'), 1 / height)
     gl.uniform1f(gl.getUniformLocation(program, 'u_col'), 1 / width)
+    gl.uniform1f(gl.getUniformLocation(program, 'u_finished'), finished ? 1 : 0)
     const seam = seamRows(height)
     gl.uniform1f(gl.getUniformLocation(program, 'u_top'), (edge - seam.fill) / height)
     gl.uniform1f(gl.getUniformLocation(program, 'u_line'), (edge - 1) / height)
@@ -263,7 +269,7 @@ export default function StageVideo({
       gl.deleteBuffer(quad)
       gl.deleteProgram(program)
     }
-  }, [src, width, height, edge])
+  }, [src, width, height, edge, finished])
 
   useEffect(() => {
     const video = videoRef.current

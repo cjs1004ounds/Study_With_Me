@@ -38,6 +38,17 @@ GREEN_LO, GREEN_HI = 0.28, 0.72
 MAGENTA_SEED = 45
 MAGENTA_LO, MAGENTA_HI = 0.09, 0.3
 
+# 책상 테두리 선을 찾는 범위 (책상선에서 위로, 아래로 몇 줄인지)와, 바로 위에 배경이 있는지 볼 높이
+BORDER_ABOVE, BORDER_BELOW = 8, 4
+BORDER_LOOK_UP = 6
+# 책상선 아래로 높이의 이만큼 내려와야 손으로 본다
+HAND_DEPTH = 0.006
+# 책상선 아래에서 밝은 캐릭터 색으로부터 이만큼(픽셀)보다 먼 어두운 점은 지운다. 윤곽선 굵기보다 조금 크게 잡는다.
+DARK_REACH = 3
+
+# 책상선 근처를 이 방식으로 정리한 영상이라는 표시. 화면은 이 표시가 있으면 따로 손보지 않는다.
+SEAM_VERSION = 2
+
 _BALL = ndimage.generate_binary_structure(2, 2)
 _yy, _xx = np.mgrid[-3:4, -3:4]
 _DISK = (_yy**2 + _xx**2) <= 10
@@ -140,12 +151,19 @@ def key_frame(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, int | None]:
     desk_alpha = _ramp(magentaness, max(10.0, desk_level * MAGENTA_LO), max(30.0, desk_level * MAGENTA_HI))
     alpha = np.where(near_desk, np.minimum(alpha, desk_alpha), alpha)
 
-    # 책상에 그려진 검은 테두리 선: 어두운데 주변에 캐릭터 색이 없으면 지운다. 손의 테두리는 살색 옆이라 남는다.
-    dark = (r + g + b) < 210
-    colored = (alpha > 0.5) & ~dark
-    beside_character = ndimage.binary_dilation(colored, _BALL, iterations=3)
-    around_desk = ndimage.binary_dilation(desk, _BALL, iterations=7)
-    alpha = np.where(dark & around_desk & ~beside_character, 0, alpha)
+    rows = np.where(desk.mean(axis=1) > 0.25)[0]
+    edge = int(rows[0]) if len(rows) else None
+
+    # 책상 윗면의 검은 테두리 선은 초록 배경과 자홍 책상 사이에 있다. 바로 위가 배경인 어두운 점만 지운다.
+    # 캐릭터 아래쪽의 선(소매, 손, 단추의 윤곽선)과 어두운 옷은 위가 캐릭터라서 남는다.
+    # (예전에는 주변에 밝은 캐릭터 색이 없으면 지워서, 남색 소매 끝이 네모나게 파였다)
+    if edge is not None:
+        dark = (r + g + b) < 210
+        background_above = _above(greenness > max(25.0, green_level * 0.5), BORDER_LOOK_UP)
+        border = np.zeros_like(dark)
+        top, bottom = max(edge - BORDER_ABOVE, 0), edge + BORDER_BELOW
+        border[top:bottom] = (dark & background_above)[top:bottom]
+        alpha = np.where(border, 0, alpha)
 
     # 가장자리에 묻은 초록빛과 자홍빛을 뺀다.
     g2 = np.minimum(g, np.maximum(r, b))
@@ -154,8 +172,71 @@ def key_frame(frame: np.ndarray) -> tuple[np.ndarray, np.ndarray, int | None]:
     b2 = np.where(spill, np.minimum(b, g2 + 40), b)
     color = np.dstack([r2, g2, b2]).astype(np.uint8)
 
-    rows = np.where(desk.mean(axis=1) > 0.25)[0]
-    return color, alpha, (int(rows[0]) if len(rows) else None)
+    return color, alpha, edge
+
+
+def _above(mask: np.ndarray, rows: int) -> np.ndarray:
+    """각 점에서 위로 rows줄 안(자기 자리 포함)에 mask가 하나라도 있으면 True"""
+    return ndimage.maximum_filter1d(mask.astype(np.uint8), size=rows, axis=0, origin=rows // 2 - 1 + rows % 2) > 0
+
+
+def hand_columns(alpha: np.ndarray, edge: int) -> np.ndarray:
+    """책상선 아래로 깊이 내려온 덩어리(손과 연필)가 있는 열.
+
+    몸과 머리카락은 책상에 가려서 책상선 아래로 거의 내려오지 않는다.
+    소매 끝이나 단추처럼 얕게 걸친 것도 손으로 치지 않는다.
+    열 하나씩이 아니라 덩어리로 보므로, 손의 양옆이 들쭉날쭉하게 잘리지 않는다.
+    """
+    height, width = alpha.shape
+    deep = max(3, round(height * HAND_DEPTH))
+    below = alpha[edge : edge + max(12, round(height * 0.08))] > 0.5
+    labels, count = ndimage.label(below, _BALL)
+    columns = np.zeros(width, dtype=bool)
+    for index, box in enumerate(ndimage.find_objects(labels), start=1):
+        if box is None:
+            continue
+        if box[0].stop >= deep and box[1].stop - box[1].start >= max(4, round(width * 0.006)):
+            columns[box[1]] |= (labels[box] == index).any(axis=0)
+    return columns
+
+
+def smooth_hand_columns(masks: np.ndarray, margin: int = 3, span: int = 2) -> np.ndarray:
+    """장면마다 구한 손의 열을 가로로 조금 넓히고 앞뒤 장면과 합친 뒤, 경계를 부드럽게 넘긴다. (장면 수, 너비) 0~1
+
+    장면마다 따로 정하면 경계가 흔들려서 지지직거린다. 영상은 처음과 끝이 이어지므로 앞뒤를 이어서 본다.
+    """
+    widened = ndimage.binary_dilation(masks, np.ones((1, 2 * margin + 1), dtype=bool))
+    held = ndimage.maximum_filter1d(widened.astype(np.float32), size=2 * span + 1, axis=0, mode="wrap")
+    soft = ndimage.uniform_filter1d(held, size=5, axis=1)
+    return np.clip((soft - 0.2) / 0.6, 0.0, 1.0)
+
+
+def finish_seam(
+    color: np.ndarray, alpha: np.ndarray, edge: int, hands: np.ndarray, fill_notches: bool = False
+) -> tuple[np.ndarray, np.ndarray]:
+    """책상선 근처를 정리한다. 손이 아닌 곳은 책상선에서 반듯하게 끊고, 손(hands가 1인 열)만 그 아래까지 남긴다.
+
+    fill_notches를 켜면 책상선 바로 위에서 몸이 파인 자리를 메운다. 예전 방식으로 배경을 뺀 영상을 고칠 때 쓴다.
+    투명한 자리의 색은 이미 가까운 캐릭터 색으로 채워져 있으므로 투명도만 올린다.
+    """
+    alpha = alpha.copy()
+    keep = hands.astype(np.float32)
+    if fill_notches:
+        height = alpha.shape[0]
+        top = max(edge - max(6, round(height * 0.018)), 0)
+        body = alpha[top] > 0.5
+        for row in range(top + 1, edge):
+            filled = np.where(body, np.maximum(alpha[row], 1.0 - keep), alpha[row])
+            alpha[row] = filled
+    alpha[edge:] *= keep[None, :]
+
+    # 책상선 아래에 남은 어두운 덩어리(책상 테두리나 그림자 조각)를 뗀다.
+    # 손의 윤곽선은 밝은 살색 바로 옆이라 남고, 그보다 멀리 떨어진 어두운 점만 지운다.
+    below = color[edge:].astype(np.int16).sum(axis=2) < 210
+    light = (alpha[edge:] > 0.5) & ~below
+    far = ndimage.distance_transform_edt(~light) > DARK_REACH
+    alpha[edge:] = np.where(below & far, 0, alpha[edge:])
+    return color, alpha
 
 
 def check_stage_picture(raw: bytes) -> None:
@@ -248,14 +329,16 @@ def key_clip(src: Path, out: Path, center_x: float | None = None) -> KeyedClip:
 
     covered = np.zeros((height, width), dtype=bool)
     first_alpha = None
-    count = 0
+    hands: list[np.ndarray] = []
     for frame in _frames(src, width, height):
         _, alpha, _ = key_frame(frame)
         _clean_below(alpha, edge)
         covered |= alpha > 0.15
+        hands.append(hand_columns(alpha, edge))
         if first_alpha is None:
             first_alpha = alpha
-        count += 1
+    count = len(hands)
+    steady_hands = smooth_hand_columns(np.array(hands))
 
     share = float(covered[:edge].mean()) if edge else 0.0
     if not 0.02 < share < 0.85:
@@ -275,22 +358,42 @@ def key_clip(src: Path, out: Path, center_x: float | None = None) -> KeyedClip:
         columns = np.where((first_alpha[:edge] > 0.5).any(axis=0))[0]
         center_x = float(columns.min() + columns.max()) / 2 if len(columns) else width / 2
 
-    stacked = out.with_suffix(".mp4")
+    def finished_frames():
+        for index, frame in enumerate(_frames(src, width, height)):
+            color, alpha, _ = key_frame(frame)
+            _clean_below(alpha, edge)
+            color, alpha = finish_seam(color, alpha, edge, steady_hands[min(index, count - 1)])
+            yield color[y0:y1, x0:x1], alpha[y0:y1, x0:x1]
+
+    stacked, first_png = _write_stacked(finished_frames(), out.with_suffix(".mp4"), crop_w, crop_h, fps)
+
+    return KeyedClip(
+        stacked_mp4=stacked,
+        first_png=first_png,
+        width=crop_w,
+        height=crop_h,
+        edge=edge - y0,
+        center_x=center_x - x0,
+        offset_x=x0,
+        fps=fps,
+        frames=count,
+    )
+
+
+def _write_stacked(frames, out: Path, width: int, height: int, fps: float) -> tuple[bytes, bytes]:
+    """(색, 투명도) 장면들을 위아래로 쌓은 mp4로 쓴다. (mp4, 첫 장면의 투명 PNG)를 돌려준다."""
     writer = subprocess.Popen(
         [
             "ffmpeg", "-v", "error", "-y",
-            "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{crop_w}x{crop_h * 2}", "-r", f"{fps:.4f}", "-i", "-",
+            "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{width}x{height * 2}", "-r", f"{fps:.4f}", "-i", "-",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-            "-movflags", "+faststart", "-an", str(stacked),
+            "-movflags", "+faststart", "-an", str(out),
         ],
         stdin=subprocess.PIPE,
     )  # fmt: skip
     first_png = b""
     try:
-        for frame in _frames(src, width, height):
-            color, alpha, _ = key_frame(frame)
-            _clean_below(alpha, edge)
-            color, alpha = color[y0:y1, x0:x1], alpha[y0:y1, x0:x1]
+        for color, alpha in frames:
             if not first_png:
                 rgba = np.dstack([color, (alpha * 255).round().astype(np.uint8)])
                 buffer = BytesIO()
@@ -302,20 +405,38 @@ def key_clip(src: Path, out: Path, center_x: float | None = None) -> KeyedClip:
     finally:
         writer.stdin.close()
         code = writer.wait()
-    if code != 0 or not stacked.exists():
+    if code != 0 or not out.exists() or not first_png:
         raise GenerationError("영상 변환에 실패했어요.")
+    return out.read_bytes(), first_png
 
-    return KeyedClip(
-        stacked_mp4=stacked.read_bytes(),
-        first_png=first_png,
-        width=crop_w,
-        height=crop_h,
-        edge=edge - y0,
-        center_x=center_x - x0,
-        offset_x=x0,
-        fps=fps,
-        frames=count,
-    )
+
+def refinish_clip(stacked_mp4: bytes, work: Path, edge: int) -> tuple[bytes, bytes]:
+    """예전 방식으로 배경을 뺀 영상(색과 투명도를 쌓은 mp4)의 책상선 근처를 지금 방식으로 다시 정리한다.
+
+    원본 영상이 없어도 되고 돈이 들지 않는다. 배경을 다시 빼지는 못하므로, 몸이 파인 자리는 메우는 것으로 대신한다.
+    (mp4, 첫 장면의 투명 PNG)를 돌려준다.
+    """
+    src = work / "stacked-src.mp4"
+    src.write_bytes(stacked_mp4)
+    width, double_height, fps = _probe(src)
+    height = double_height // 2
+
+    def split(frame):
+        color = np.ascontiguousarray(frame[:height])
+        alpha = frame[height : height * 2, :, 0].astype(np.float32) / 255
+        return color, alpha
+
+    hands = [hand_columns(split(frame)[1], edge) for frame in _frames(src, width, double_height)]
+    if not hands:
+        raise GenerationError("영상을 읽지 못했어요.")
+    steady = smooth_hand_columns(np.array(hands))
+
+    def frames():
+        for index, frame in enumerate(_frames(src, width, double_height)):
+            color, alpha = split(frame)
+            yield finish_seam(color, alpha, edge, steady[min(index, len(hands) - 1)], fill_notches=True)
+
+    return _write_stacked(frames(), work / "stacked-out.mp4", width, height, fps)
 
 
 def poster_from(first_png: bytes, background: tuple[int, int, int] = (236, 220, 198)) -> Image.Image:
