@@ -267,6 +267,20 @@ DAILY_ASSIST_LIMIT=30   # 사용자마다 하루에 할 일 나누기, 첫 인�
   kubectl -n study-with-me logs deploy/api --tail=50 | grep -i -E "talk failed|task split failed|remark failed|week review failed"
   ```
 
+## 보안과 남용 막기
+
+| 무엇을 막나 | 어떻게 | 바꾸는 곳 |
+| --- | --- | --- |
+| 계정을 여러 개 만들어 비용이 드는 작업 몰아 쓰기 | 모든 사용자를 합친 하루 한도. 넘으면 캐릭터 만들기는 내일 다시 하라고 알리고, 글 모델 기능은 정해 둔 대사로 바꿉니다. | `SERVICE_DAILY_CHARACTER_LIMIT=30`, `SERVICE_DAILY_MODEL_LIMIT=2000` (0이면 제한 없음) |
+| 비밀번호 무작위 대입, 계정 대량 생성 | 로그인과 가입은 IP마다 1분에 10번, 그 밖의 요청은 초당 50번 | `k8s/overlays/k3s/middlewares.yaml` |
+| 아주 큰 요청 | 요청 하나에 32MB까지 | `body-limit` 미들웨어, nginx `client_max_body_size` |
+| 압축 폭탄 그림 | 펼쳤을 때 3600만 픽셀(약 6000x6000)이 넘으면 받지 않습니다. | `backend/app/images.py` |
+| 다른 곳의 스크립트 실행 | 화면은 우리 사이트와 파일 저장소에서만 불러옵니다. (Content-Security-Policy) | nginx 설정, 웹 이미지의 `ASSET_ORIGINS` (기본 `https://*.amazonaws.com`) |
+| 검색 수집 | 첫 화면만 검색에 나오고, 메신저 미리보기 봇은 초대 링크를 열 수 있습니다. | `frontend/public/robots.txt` |
+
+파일 저장소 주소를 바꾸면(예: CloudFront) 웹 배포에 `ASSET_ORIGINS` 환경 변수를 그 주소로 넣어야 그림과 영상이 보입니다.
+정책을 바꾼 뒤에는 `python scripts/qa/csp.py`로 주요 화면에서 막히는 것이 없는지 확인합니다.
+
 ## 영상 생성 서버(ComfyUI) 연결
 
 `GENERATOR=comfyui`로 바꾸면 피규어와 루프 영상을 ComfyUI로 만듭니다.

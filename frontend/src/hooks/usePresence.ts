@@ -16,7 +16,7 @@ interface Options {
 
 /**
  * 친구와 공부방에 지금 공부 중인지, 쉬는 중인지 알려 준다.
- * 상태가 바뀔 때 바로 보내고, 그 사이에는 1분마다 살아 있다고 알린다. 화면을 닫으면 자리 비움으로 바꾼다.
+ * 상태가 바뀔 때 바로 보내고, 그 사이에는 1분마다 살아 있다고 알린다. 브라우저 탭을 닫으면 자리 비움으로 바꾼다.
  */
 export function usePresence({ enabled, timer, characterId, goalMinutes }: Options) {
   const last = useRef<PresenceReport | null>(null)
@@ -51,10 +51,12 @@ export function usePresence({ enabled, timer, characterId, goalMinutes }: Option
     }, HEARTBEAT_MS)
     const leave = () => void send(true, true)
     window.addEventListener('pagehide', leave)
+    // 앱 안에서 다른 화면으로 옮길 때는 알리지 않는다. 타이머는 계속 돌고 있고,
+    // 바로 다음 화면이 보내는 상태와 순서가 뒤바뀌면 공부 중인데 자리 비움으로 보이기 때문이다.
+    // 공부 화면을 떠나 있으면 1분마다 알리는 것이 멈추므로 3분 뒤에는 자리 비움이 된다.
     return () => {
       window.clearInterval(beat)
       window.removeEventListener('pagehide', leave)
-      leave()
     }
   }, [enabled])
 }

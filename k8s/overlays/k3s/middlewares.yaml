@@ -18,7 +18,7 @@ spec:
     average: 50
     burst: 100
 ---
-# 로그인, 가입은 비밀번호 무작위 대입을 막기 위해 1분에 10번까지만 받는다.
+# 로그인, 가입은 비밀번호 무작위 대입과 계정 대량 생성을 막기 위해 1분에 10번까지만 받는다.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
@@ -28,3 +28,27 @@ spec:
     average: 10
     period: 1m
     burst: 10
+---
+# 모든 응답에 붙이는 보안 머리.
+# HTTPS로만 접속하게 하고(HSTS), 파일 형식을 짐작하지 않게 하고, 서버 프로그램 이름을 숨긴다.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: security-headers
+spec:
+  headers:
+    stsSeconds: 31536000
+    contentTypeNosniff: true
+    referrerPolicy: strict-origin-when-cross-origin
+    customFrameOptionsValue: SAMEORIGIN
+    customResponseHeaders:
+      Server: ""
+---
+# 한 번에 받는 요청 크기를 제한한다. 캐릭터 그림(최대 3장, 장당 10MB)을 넉넉히 받을 만큼만 둔다.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: body-limit
+spec:
+  buffering:
+    maxRequestBodyBytes: 33554432

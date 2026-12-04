@@ -1,10 +1,11 @@
-# /api/auth 만 따로 더 엄격한 요청 수 제한을 건다.
+# 로그인과 가입만 따로 더 엄격한 요청 수 제한을 건다.
+# 내 정보(/api/auth/me)처럼 화면마다 부르는 요청은 여기에 넣지 않는다. 넣으면 여러 화면을 빨리 옮길 때 막힌다.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: auth
   annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: study-with-me-redirect-https@kubernetescrd,study-with-me-auth-rate-limit@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: study-with-me-redirect-https@kubernetescrd,study-with-me-security-headers@kubernetescrd,study-with-me-auth-rate-limit@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:
@@ -15,8 +16,15 @@ spec:
     - host: SITE_HOST
       http:
         paths:
-          - path: /api/auth
-            pathType: Prefix
+          - path: /api/auth/login
+            pathType: Exact
+            backend:
+              service:
+                name: api
+                port:
+                  name: http
+          - path: /api/auth/signup
+            pathType: Exact
             backend:
               service:
                 name: api
