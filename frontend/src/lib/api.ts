@@ -169,8 +169,11 @@ export interface Usage {
    * stage: 캐릭터 그림을 받아서 책상에 앉은 모습을 새로 그리고, 캐릭터만 움직이게 만든다.
    */
   source_kind: 'character' | 'scene' | 'stage'
-  /** 이번 달에 더 만들 수 있는 영상 수. 제한이 없으면 null */
+  /** 이번 달에 서비스 전체에서 더 만들 수 있는 영상 수. 제한이 없으면 null */
   videos_left: number | null
+  /** 사용자마다 7일 동안 만들 수 있는 영상 수와 남은 수. 제한이 없으면 null */
+  weekly_video_limit?: number | null
+  my_videos_left?: number | null
   /** 공부하는 동안 모델을 쓸 수 있는지 (말 걸기, 할 일 나누기, 마칠 때 한마디) */
   assistant?: boolean
 }

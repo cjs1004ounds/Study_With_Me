@@ -213,8 +213,11 @@ class UsageOut(BaseModel):
     resets_at: datetime
     # 올리는 그림의 종류. scene이면 캐릭터가 책상에 앉아 있는 가로 그림 한 장을 받는다.
     source_kind: Literal["character", "scene", "stage"] = "character"
-    # 이번 달에 더 만들 수 있는 영상 묶음 수. 제한이 없으면 null.
+    # 이번 달에 서비스 전체에서 더 만들 수 있는 영상 묶음 수. 제한이 없으면 null.
     videos_left: int | None = None
+    # 사용자마다 7일 동안 만들 수 있는 영상 묶음 수와 남은 수. 제한이 없으면 null.
+    weekly_video_limit: int | None = None
+    my_videos_left: int | None = None
     # 공부하는 동안 모델을 쓸 수 있는지 (말 걸기, 할 일 나누기, 마칠 때 한마디)
     assistant: bool = False
 

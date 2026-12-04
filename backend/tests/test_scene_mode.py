@@ -53,12 +53,38 @@ def test_monthly_video_budget_is_enforced(client, headers, png_bytes):
     assert response.status_code == 200 and response.json()["status"] == "review_loops"
     assert client.get("/api/auth/me", headers=headers).json()["usage"]["videos_left"] == 0
 
+    # 예산을 넘으면 그림을 그리기 전에, 캐릭터를 만들 때부터 멈춘다.
+    second = create(client, headers, png_bytes, "둘")
+    assert second.status_code == 429
+    assert "이번 달" in second.json()["detail"]
+
+
+def test_budget_runs_out_while_a_character_waits(client, headers, png_bytes, monkeypatch):
+    """캐릭터를 만든 뒤 영상을 만들기 전에 예산이 다 떨어지면, 영상 작업을 시작하지 않고 고르는 단계에 둔다."""
+    monkeypatch.setattr(get_settings(), "monthly_video_limit", 2)
+    first = create(client, headers, png_bytes, "하나").json()["id"]
     second = create(client, headers, png_bytes, "둘").json()["id"]
+    monkeypatch.setattr(get_settings(), "monthly_video_limit", 1)
+    assert make_loops(client, headers, first).status_code == 200
+
     response = make_loops(client, headers, second)
     assert response.status_code == 429
-    assert "이번 달" in response.json()["detail"]
-    # 예산을 넘으면 영상 작업을 시작하지 않고, 고르는 단계에 그대로 둔다.
     assert client.get(f"/api/characters/{second}", headers=headers).json()["status"] == "pick_figure"
+
+
+def test_weekly_video_limit_per_user(client, headers, png_bytes, monkeypatch):
+    monkeypatch.setattr(get_settings(), "monthly_video_limit", 0)
+    monkeypatch.setattr(get_settings(), "weekly_video_limit", 1)
+    usage = client.get("/api/auth/me", headers=headers).json()["usage"]
+    assert usage["weekly_video_limit"] == 1 and usage["my_videos_left"] == 1
+
+    first = create(client, headers, png_bytes, "하나").json()["id"]
+    assert make_loops(client, headers, first).status_code == 200
+    assert client.get("/api/auth/me", headers=headers).json()["usage"]["my_videos_left"] == 0
+
+    blocked = create(client, headers, png_bytes, "둘")
+    assert blocked.status_code == 429
+    assert "7일" in blocked.json()["detail"]
 
 
 def test_free_generator_has_no_monthly_budget(client, headers, png_bytes, monkeypatch):

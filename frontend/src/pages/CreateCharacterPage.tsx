@@ -29,6 +29,8 @@ export default function CreateCharacterPage() {
   const stage = me?.usage?.source_kind === 'stage'
   const MAX_IMAGES = scene ? 1 : MAX_CHARACTER_IMAGES
   const videosLeft = me?.usage?.videos_left ?? null
+  const weeklyLimit = me?.usage?.weekly_video_limit ?? null
+  const myVideosLeft = me?.usage?.my_videos_left ?? null
 
   const previews = useMemo(() => files.map((file) => URL.createObjectURL(file)), [files])
   useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews])
@@ -46,7 +48,7 @@ export default function CreateCharacterPage() {
   }
 
   const remaining = remainingCreations(me)
-  const outOfVideos = videosLeft === 0
+  const outOfVideos = videosLeft === 0 || myVideosLeft === 0
   const canSubmit =
     files.length > 0 && name.trim().length > 0 && rights && !submitting && remaining > 0 && !outOfVideos
 
@@ -98,12 +100,16 @@ export default function CreateCharacterPage() {
             : `오늘은 램플링을 ${me.usage.daily_character_limit}개 다 만들었어요. 내일 다시 만들 수 있어요.`}
         </p>
       )}
-      {videosLeft !== null && (
-        <p className={`notice ${outOfVideos ? 'is-error' : ''}`}>
-          {outOfVideos
-            ? '이번 달에 만들 수 있는 영상을 모두 만들었어요. 다음 달에 다시 만들 수 있어요.'
-            : `이번 달에 영상을 ${videosLeft}번 더 만들 수 있어요.`}
+      {videosLeft === 0 ? (
+        <p className="notice is-error">이번 달에 만들 수 있는 영상을 모두 만들었어요. 다음 달에 다시 만들 수 있어요.</p>
+      ) : myVideosLeft === 0 ? (
+        <p className="notice is-error">
+          영상은 7일 동안 {weeklyLimit}번까지 만들 수 있어요. 며칠 뒤에 다시 만들 수 있어요.
         </p>
+      ) : myVideosLeft !== null ? (
+        <p className="notice">7일 동안 영상을 {myVideosLeft}번 더 만들 수 있어요.</p>
+      ) : (
+        videosLeft !== null && <p className="notice">이번 달에 영상을 {videosLeft}번 더 만들 수 있어요.</p>
       )}
 
       <form className="create-form" onSubmit={submit}>
