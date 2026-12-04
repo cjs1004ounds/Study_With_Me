@@ -116,6 +116,19 @@ jobs:
             -schema-location default \
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
             out/*.yaml k8s/cluster/*.yaml
+      - name: k3s에서 마이그레이션 컨테이너도 새 이미지를 받는지
+        run: |
+          # main 태그를 덮어쓰므로, 마이그레이션 컨테이너가 예전 이미지를 쓰면 새 테이블이 만들어지지 않는다.
+          pip install -q pyyaml
+          python3 - <<'PY'
+          import yaml
+          docs = [d for d in yaml.safe_load_all(open("out/k3s.yaml")) if d]
+          api = next(d for d in docs if d["kind"] == "Deployment" and d["metadata"]["name"] == "api")
+          spec = api["spec"]["template"]["spec"]
+          for container in spec["initContainers"] + spec["containers"]:
+              assert container.get("imagePullPolicy") == "Always", container["name"]
+          print("ok")
+          PY
 
   images:
     name: 이미지 올리기
