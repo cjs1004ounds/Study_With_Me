@@ -1,11 +1,30 @@
 import { CircleUserRound } from 'lucide-react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import { useAuth } from '../hooks/useAuth'
+import { api } from '../lib/api'
 
 export default function Layout() {
   const { me, status } = useAuth()
   const user = me?.user
+  const location = useLocation()
+  // 새로 받은 불빛과 친구 신청 수. 화면을 옮길 때마다 다시 확인한다.
+  const [news, setNews] = useState(0)
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    api
+      .socialMe()
+      .then((social) => {
+        if (!cancelled) setNews(social.unread_cheers + social.incoming_requests)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [user, location.pathname])
   return (
     <div className="layout">
       <header className="layout-header">
@@ -19,6 +38,16 @@ export default function Layout() {
           </NavLink>
           <NavLink to="/characters/new">새 램플링</NavLink>
           <NavLink to="/stats">공부 기록</NavLink>
+          {user && (
+            <NavLink to="/friends" className="nav-friends">
+              친구
+              {news > 0 && location.pathname !== '/friends' && (
+                <span className="nav-badge" aria-label={`새 소식 ${news}개`}>
+                  {news > 9 ? '9+' : news}
+                </span>
+              )}
+            </NavLink>
+          )}
           {status !== 'offline' &&
             (user ? (
               <NavLink to="/account" className="nav-account" aria-label="내 계정">

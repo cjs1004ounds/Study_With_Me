@@ -8,6 +8,7 @@ import './styles/global.css'
 import './styles/pages.css'
 import './styles/study.css'
 import './styles/room.css'
+import './styles/social.css'
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css'
 import '@fontsource/gaegu/700.css'
 

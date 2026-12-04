@@ -13,6 +13,8 @@ const CharacterPage = lazy(() => import('./pages/CharacterPage'))
 const StatsPage = lazy(() => import('./pages/StatsPage'))
 const LoginPage = lazy(() => import('./pages/LoginPage'))
 const AccountPage = lazy(() => import('./pages/AccountPage'))
+const FriendsPage = lazy(() => import('./pages/FriendsPage'))
+const AddFriendPage = lazy(() => import('./pages/AddFriendPage'))
 
 export default function App() {
   return (
@@ -27,6 +29,8 @@ export default function App() {
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/friends" element={<FriendsPage />} />
+          <Route path="/friends/add/:code" element={<AddFriendPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

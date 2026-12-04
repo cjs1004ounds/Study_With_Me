@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 from .generators.profile import Lines
 
@@ -223,3 +223,116 @@ class MeOut(BaseModel):
     user: UserOut | None
     providers: list[ProviderOut]
     usage: UsageOut | None
+
+
+def _utc(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
+# 응답에 쓰는 시각. 어느 DB를 쓰든 UTC로 맞춘다.
+UtcDatetime = Annotated[datetime, AfterValidator(_utc)]
+
+
+class AvatarOut(BaseModel):
+    """대표 램플링. 없으면 화면에서 기본 캐릭터(귤이)를 그린다."""
+
+    character_id: str
+    name: str
+    icon_url: str | None
+    cutout: AssetOut | None = None
+
+
+class PublicUser(BaseModel):
+    id: str
+    display_name: str
+    avatar: AvatarOut | None = None
+
+
+PresenceState = Literal["focus", "break", "paused", "idle", "offline"]
+
+
+class PresenceOut(BaseModel):
+    state: PresenceState
+    phase_started_at: UtcDatetime | None = None
+    goal_minutes: int = 0
+
+
+class PresenceIn(BaseModel):
+    state: Literal["focus", "break", "paused", "idle", "offline"]
+    phase_started_at: datetime | None = None
+    character_id: str | None = Field(default=None, max_length=64)
+    goal_minutes: int = Field(default=0, ge=0, le=24 * 60)
+
+
+class CheerPreset(BaseModel):
+    key: str
+    text: str
+
+
+class SocialMe(PublicUser):
+    friend_code: str
+    share_today: bool
+    share_status: bool
+    # 지금까지 받은 불빛 수. 인기도처럼 개수만 보인다.
+    cheers_received: int
+    unread_cheers: int
+    incoming_requests: int
+    cheer_presets: list[CheerPreset]
+
+
+class SocialMeIn(BaseModel):
+    display_name: str | None = Field(default=None, min_length=1, max_length=20)
+    # 빈 문자열이면 대표 램플링을 지우고 귤이로 돌아간다.
+    avatar_character_id: str | None = Field(default=None, max_length=36)
+    share_today: bool | None = None
+    share_status: bool | None = None
+
+    @field_validator("display_name")
+    @classmethod
+    def _strip_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("이름을 적어 주세요.")
+        return value
+
+
+class FriendOut(PublicUser):
+    since: UtcDatetime | None = None
+    # 공개하지 않았으면 None
+    today_seconds: int | None = None
+    presence: PresenceOut | None = None
+    # 오늘 이 친구에게 불빛을 보냈는지
+    cheered_today: bool = False
+
+
+class FriendRequestOut(BaseModel):
+    id: str
+    user: PublicUser
+    created_at: UtcDatetime
+
+
+class FriendsOut(BaseModel):
+    friends: list[FriendOut]
+    incoming: list[FriendRequestOut]
+    outgoing: list[FriendRequestOut]
+
+
+class FriendRequestIn(BaseModel):
+    code: str = Field(min_length=4, max_length=24)
+
+
+class CheerIn(BaseModel):
+    message: str | None = Field(default=None, max_length=16)
+
+
+class CheerOut(BaseModel):
+    id: str
+    sender: PublicUser
+    message: str | None
+    text: str | None
+    created_at: UtcDatetime
+    read: bool

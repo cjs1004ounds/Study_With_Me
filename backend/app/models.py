@@ -168,3 +168,78 @@ class UsageEvent(Base):
     kind: Mapped[str] = mapped_column(String(16))
     character_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class UserProfile(Base):
+    """친구에게 보이는 내 정보와 공개 범위. 처음 친구 기능을 열 때 만든다."""
+
+    __tablename__ = "user_profiles"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # 친구 추가에 쓰는 코드. 다시 만들면 예전 코드와 링크는 더 이상 쓸 수 없다.
+    friend_code: Mapped[str] = mapped_column(String(16), unique=True)
+    # 대표 램플링. 없거나 지워졌으면 기본 캐릭터(귤이)로 보인다.
+    avatar_character_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # 친구에게 오늘 공부 시간과 목표를 보여 줄지
+    share_today: Mapped[bool] = mapped_column(Boolean, default=True)
+    # 친구에게 지금 공부 중인지, 쉬는 중인지 보여 줄지
+    share_status: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Presence(Base):
+    """공부 화면이 알려 주는 지금 상태. 한동안 소식이 없으면 자리에 없는 것으로 본다."""
+
+    __tablename__ = "presences"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    # focus: 집중 중, break: 쉬는 중, paused: 잠깐 멈춤, idle: 공부 화면만 켜 둠, offline: 공부 화면을 닫음
+    state: Mapped[str] = mapped_column(String(16), default="idle")
+    # 지금 구간이 시작된 시각. 흐른 시간은 화면에서 계산한다.
+    phase_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    character_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    goal_minutes: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Friendship(Base):
+    """친구 신청과 친구 관계. 받은 사람이 수락하면 accepted가 된다."""
+
+    __tablename__ = "friendships"
+    __table_args__ = (UniqueConstraint("requester_id", "addressee_id", name="uq_friendship_pair"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    requester_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    addressee_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Block(Base):
+    """차단. 차단한 사람에게는 친구 신청과 불빛을 보낼 수 없다."""
+
+    __tablename__ = "blocks"
+    __table_args__ = (UniqueConstraint("blocker_id", "blocked_id", name="uq_block_pair"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    blocker_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    blocked_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Cheer(Base):
+    """친구에게 보낸 불빛. 같은 친구에게는 하루에 한 번만 보낼 수 있다."""
+
+    __tablename__ = "cheers"
+    __table_args__ = (UniqueConstraint("sender_id", "receiver_id", "day", name="uq_cheer_per_day"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    sender_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    receiver_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # 정해 둔 응원 문구의 이름. 문구 없이 불빛만 보낼 수도 있다.
+    message: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    # 보낸 날(서비스 기준 시간대). 하루 한 번 제한에 쓴다.
+    day: Mapped[str] = mapped_column(String(10))
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
