@@ -1,9 +1,10 @@
 import random
 from io import BytesIO
 
+import pytest
 from PIL import Image, ImageDraw
 
-from app.images import remove_plain_background
+from app.images import InvalidImage, normalize_upload, remove_plain_background
 
 
 def _png(image: Image.Image) -> bytes:
@@ -32,3 +33,13 @@ def test_busy_background_is_left_alone():
     image.putdata([(rng.randrange(256), rng.randrange(256), rng.randrange(256)) for _ in range(200 * 200)])
 
     assert remove_plain_background(_png(image)) is None
+
+
+def test_huge_image_is_rejected_before_decoding():
+    """파일은 작아도 펼치면 메모리를 많이 차지하는 그림은 받지 않는다."""
+    buffer = BytesIO()
+    Image.new("1", (8000, 8000)).save(buffer, format="PNG")
+    assert len(buffer.getvalue()) < 1024 * 1024
+
+    with pytest.raises(InvalidImage, match="너무 커요"):
+        normalize_upload(buffer.getvalue(), 10 * 1024 * 1024)

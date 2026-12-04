@@ -64,9 +64,25 @@ def used_today(db: Session, user: User, kind: str) -> int:
     )
 
 
+# 글 모델을 부르는 작업. 서비스 전체 하루 한도를 같이 센다.
+MODEL_KINDS = (LINES, TALK, ASSIST)
+
+
+def service_used_today(db: Session, kinds: tuple[str, ...]) -> int:
+    """오늘 모든 사용자가 쓴 횟수"""
+    return db.scalar(
+        select(func.count())
+        .select_from(UsageEvent)
+        .where(UsageEvent.kind.in_(kinds), UsageEvent.created_at >= _today_start_utc())
+    )
+
+
 def use_daily(db: Session, user: User, kind: str, limit: int, character_id: str | None = None) -> bool:
     """오늘 횟수가 남아 있으면 기록하고 True. 다 썼으면 False."""
     if used_today(db, user, kind) >= limit:
+        return False
+    service_limit = get_settings().service_daily_model_limit
+    if kind in MODEL_KINDS and service_limit and service_used_today(db, MODEL_KINDS) >= service_limit:
         return False
     db.add(UsageEvent(user_id=user.id, kind=kind, character_id=character_id))
     db.commit()
@@ -112,11 +128,18 @@ def next_reset_at() -> datetime:
 
 
 def use_creation(db: Session, user: User) -> None:
-    limit = get_settings().daily_character_limit
+    settings = get_settings()
+    limit = settings.daily_character_limit
     if created_today(db, user) >= limit:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail=f"캐릭터는 하루에 {limit}개까지 만들 수 있어요. 내일 다시 만들어 주세요.",
+        )
+    service_limit = settings.service_daily_character_limit
+    if service_limit and service_used_today(db, (CREATE,)) >= service_limit:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="오늘은 램플링을 만드는 사람이 많아서 더 만들 수 없어요. 내일 다시 만들어 주세요.",
         )
     db.add(UsageEvent(user_id=user.id, kind=CREATE))
 

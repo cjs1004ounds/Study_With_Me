@@ -21,6 +21,8 @@ RUN npm run build
 
 FROM nginx:1.27-alpine AS prod
 ENV API_UPSTREAM=api:8000
+# 그림과 영상을 받아 오는 파일 저장소 주소. 화면이 불러올 수 있는 곳(Content-Security-Policy)에 들어간다.
+ENV ASSET_ORIGINS=https://*.amazonaws.com
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 RUN mkdir -p /etc/nginx/conf.d/extra

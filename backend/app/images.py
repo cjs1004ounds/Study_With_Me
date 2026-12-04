@@ -7,6 +7,8 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps, Unidentifie
 
 ALLOWED_FORMATS = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}
 MAX_SIDE = 2048
+# 파일은 작아도 펼치면 메모리를 아주 많이 차지하는 그림(압축 폭탄)을 막는다. 약 6000x6000까지 받는다.
+MAX_PIXELS = 36_000_000
 
 
 # 장면 그림으로 받는 가로세로 비율. 공부 화면이 가로 화면이라 가로로 긴 그림만 받는다.
@@ -43,9 +45,12 @@ def normalize_upload(raw: bytes, max_bytes: int) -> NormalizedImage:
 
     try:
         with Image.open(BytesIO(raw)) as probe:
+            # 픽셀을 펼치기 전에 크기만 먼저 본다.
+            if probe.width * probe.height > MAX_PIXELS:
+                raise InvalidImage("이미지가 너무 커요. 가로세로 6000픽셀 이하로 줄여서 올려 주세요.")
             probe.verify()
         image = Image.open(BytesIO(raw))
-    except (UnidentifiedImageError, OSError) as exc:
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise InvalidImage("이미지 파일을 읽을 수 없어요.") from exc
 
     if image.format not in ALLOWED_FORMATS:

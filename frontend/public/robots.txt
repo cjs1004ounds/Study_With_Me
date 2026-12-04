@@ -1,0 +1,14 @@
+# 검색에는 첫 화면만 나오게 하고, 로그인해야 보이는 화면과 초대 링크, API는 수집하지 않게 한다.
+User-agent: *
+Allow: /$
+Allow: /placeholder/
+Disallow: /
+
+# 메신저가 초대 링크 미리보기(제목, 그림)를 만들 수 있게 한다. 미리보기에는 공통 소개만 나온다.
+User-agent: kakaotalk-scrap
+User-agent: Discordbot
+User-agent: facebookexternalhit
+User-agent: Twitterbot
+User-agent: Slackbot
+Allow: /
+Disallow: /api/

@@ -260,3 +260,21 @@ def test_next_path_stays_on_site(client, kakao_enabled, monkeypatch):
     state = parse_qs(urlparse(start.headers["location"]).query)["state"][0]
     callback = client.get(f"/api/auth/kakao/callback?code=abc&state={state}", follow_redirects=False)
     assert callback.headers["location"] == "http://web.test/"
+
+
+def test_service_wide_character_limit(client, headers, png_bytes, signup, monkeypatch):
+    """계정을 여러 개 만들어도 서비스 전체 하루 한도를 넘게 만들 수는 없다."""
+    from app.config import get_settings
+
+    monkeypatch.setenv("SERVICE_DAILY_CHARACTER_LIMIT", "1")
+    get_settings.cache_clear()
+    try:
+        signup(email="first@example.com")
+        assert _create(client, headers, png_bytes).status_code == 201
+        client.post("/api/auth/logout")
+        signup(email="second@example.com")
+        blocked = _create(client, headers, png_bytes)
+        assert blocked.status_code == 429
+        assert "내일" in blocked.json()["detail"]
+    finally:
+        get_settings.cache_clear()

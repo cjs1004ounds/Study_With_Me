@@ -428,3 +428,18 @@ def test_week_review_is_empty_without_records_or_the_model(client, headers, logg
 
 def test_week_review_rejects_an_unknown_timezone(client, headers, logged_in):
     assert client.post("/api/stats/review", json={"tz": "Mars/Base"}, headers=headers).status_code == 400
+
+
+def test_talk_stops_at_the_service_wide_limit(client, headers, character_id, monkeypatch):
+    """모든 사용자를 합친 하루 한도를 넘으면 사람마다 남은 횟수가 있어도 멈춘다."""
+    buddy = FakeBuddy()
+    monkeypatch.setattr(factory, "get_buddy", lambda: buddy)
+    monkeypatch.setattr(get_settings(), "service_daily_model_limit", 1)
+
+    codes = [
+        client.post(f"/api/characters/{character_id}/talk", json={"message": "안녕"}, headers=headers).status_code
+        for _ in range(2)
+    ]
+
+    assert codes == [200, 429]
+    assert len(buddy.calls) == 1

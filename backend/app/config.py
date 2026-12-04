@@ -107,6 +107,12 @@ class Settings(BaseSettings):
     # 할 일 나누기, 첫 인사, 마칠 때 한마디, 지난 일주일 돌아보기를 모델에게 맡기는 횟수 (사용자마다 하루, 합쳐서)
     daily_assist_limit: int = 30
 
+    # 서비스 전체를 합친 하루 한도. 계정을 여러 개 만들어서 비용이 드는 작업을 몰아 쓰는 것을 막는다. 0이면 제한 없음.
+    # 캐릭터 만들기 (그림 분석과 그리기에 모델을 쓴다)
+    service_daily_character_limit: int = 30
+    # 말 걸기, 대사 다시 쓰기, 할 일 나누기 같은 글 모델 호출을 모두 합친 수. 넘으면 정해 둔 대사로 바꿔 준다.
+    service_daily_model_limit: int = 2000
+
     @property
     def paid_generation(self) -> bool:
         return self.generator in ("fal", "stage")
