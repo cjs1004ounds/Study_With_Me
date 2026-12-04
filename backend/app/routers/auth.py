@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, HTTPException, Query, Response, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from ..auth import (
@@ -22,7 +22,7 @@ from ..auth import (
 from ..config import get_settings
 from ..deps import ClientId, CurrentUser, DbSession, RequiredUser, StorageDep
 from ..generators import factory
-from ..models import Character, StudySession, User
+from ..models import Block, Character, Cheer, Friendship, Presence, StudySession, User, UserProfile
 from ..schemas import LoginIn, MeOut, ProviderOut, SignupIn, UsageOut, UserOut
 from ..usage import created_today, login_is_locked, next_reset_at, record_login_failure, videos_this_month
 
@@ -162,6 +162,12 @@ def delete_account(response: Response, db: DbSession, user: RequiredUser, storag
     for character in characters:
         db.delete(character)
     db.execute(delete(StudySession).where(StudySession.owner_id == owner))
+    # 친구 기능의 기록도 지운다. (PostgreSQL은 외래 키로도 지워지지만 SQLite는 아니다)
+    db.execute(delete(Cheer).where(or_(Cheer.sender_id == user.id, Cheer.receiver_id == user.id)))
+    db.execute(delete(Friendship).where(or_(Friendship.requester_id == user.id, Friendship.addressee_id == user.id)))
+    db.execute(delete(Block).where(or_(Block.blocker_id == user.id, Block.blocked_id == user.id)))
+    db.execute(delete(Presence).where(Presence.user_id == user.id))
+    db.execute(delete(UserProfile).where(UserProfile.user_id == user.id))
     db.delete(user)
     db.commit()
     for key in keys:

@@ -31,6 +31,7 @@ import TimerCard from '../components/study/TimerCard'
 import { useAuth } from '../hooks/useAuth'
 import { usePersistentState } from '../hooks/usePersistentState'
 import { usePipWindow } from '../hooks/usePipWindow'
+import { usePresence } from '../hooks/usePresence'
 import { useRoom } from '../hooks/useRoom'
 import { useFullscreen, useIdle, useWakeLock } from '../hooks/useScreenHelpers'
 import { useSoundEngine } from '../hooks/useSoundEngine'
@@ -156,6 +157,14 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
   }, [news, say])
   const { state } = timer
   const isRunning = state.status === 'running'
+
+  // 로그인했으면 친구와 공부방에 지금 상태를 알려 준다.
+  usePresence({
+    enabled: Boolean(auth.me?.user),
+    timer: state,
+    characterId: character.id,
+    goalMinutes: settings.dailyGoalMinutes,
+  })
   const isBreak = state.phase !== 'focus'
 
   // 하루의 첫 인사는 남은 할 일과 최근 기록에 맞춰 쓴 것을 미리 받아 둔다. 캐릭터마다 하루에 한 번만 받는다.

@@ -202,6 +202,72 @@ export interface Me {
   usage: Usage | null
 }
 
+export interface Avatar {
+  character_id: string
+  name: string
+  icon_url: string | null
+  cutout?: Asset | null
+}
+
+export interface PublicUser {
+  id: string
+  display_name: string
+  /** 대표 램플링. 없으면 귤이로 보인다. */
+  avatar: Avatar | null
+}
+
+export type PresenceState = 'focus' | 'break' | 'paused' | 'idle' | 'offline'
+
+export interface Presence {
+  state: PresenceState
+  phase_started_at: string | null
+  goal_minutes: number
+}
+
+export interface CheerPreset {
+  key: string
+  text: string
+}
+
+export interface SocialMe extends PublicUser {
+  friend_code: string
+  share_today: boolean
+  share_status: boolean
+  cheers_received: number
+  unread_cheers: number
+  incoming_requests: number
+  cheer_presets: CheerPreset[]
+}
+
+export interface Friend extends PublicUser {
+  since: string | null
+  /** 친구가 공개하지 않았으면 null */
+  today_seconds: number | null
+  presence: Presence | null
+  cheered_today: boolean
+}
+
+export interface FriendRequest {
+  id: string
+  user: PublicUser
+  created_at: string
+}
+
+export interface FriendsResponse {
+  friends: Friend[]
+  incoming: FriendRequest[]
+  outgoing: FriendRequest[]
+}
+
+export interface Cheer {
+  id: string
+  sender: PublicUser
+  message: string | null
+  text: string | null
+  created_at: string
+  read: boolean
+}
+
 export const api = {
   health: async (timeoutMs = 2500): Promise<boolean> => {
     const controller = new AbortController()
@@ -297,4 +363,34 @@ export const api = {
 
   getStats: (days = 7) =>
     request<StatsResponse>(`/api/stats?days=${days}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
+
+  socialMe: () => request<SocialMe>('/api/social/me'),
+  updateSocialMe: (body: {
+    display_name?: string
+    avatar_character_id?: string
+    share_today?: boolean
+    share_status?: boolean
+  }) => request<SocialMe>('/api/social/me', { method: 'PUT', body: JSON.stringify(body) }),
+  renewFriendCode: () => request<SocialMe>('/api/social/me/code', { method: 'POST' }),
+  lookupFriendCode: (code: string) => request<PublicUser>(`/api/friends/code/${encodeURIComponent(code)}`),
+  listFriends: () => request<FriendsResponse>('/api/friends'),
+  sendFriendRequest: (code: string) =>
+    request<{ status: 'pending' | 'accepted' }>('/api/friends/requests', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    }),
+  acceptFriendRequest: (id: string) => request<void>(`/api/friends/requests/${id}/accept`, { method: 'POST' }),
+  removeFriendRequest: (id: string) => request<void>(`/api/friends/requests/${id}`, { method: 'DELETE' }),
+  removeFriend: (id: string) => request<void>(`/api/friends/${id}`, { method: 'DELETE' }),
+  blockUser: (id: string) => request<void>(`/api/blocks/${id}`, { method: 'POST' }),
+  listBlocks: () => request<PublicUser[]>('/api/blocks'),
+  unblockUser: (id: string) => request<void>(`/api/blocks/${id}`, { method: 'DELETE' }),
+  sendCheer: (friendId: string, message: string | null) =>
+    request<unknown>(`/api/friends/${friendId}/cheer`, { method: 'POST', body: JSON.stringify({ message }) }),
+  listCheers: () => request<Cheer[]>('/api/cheers'),
+  readCheers: () => request<void>('/api/cheers/read', { method: 'POST' }),
+  reportPresence: (
+    body: { state: PresenceState; phase_started_at: string | null; character_id: string; goal_minutes: number },
+    keepalive = false,
+  ) => request<void>('/api/presence', { method: 'PUT', body: JSON.stringify(body), keepalive }),
 }

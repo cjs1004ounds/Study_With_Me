@@ -1,0 +1,169 @@
+"""친구 기능을 두 사람이 쓰듯이 브라우저 두 개로 돌려 보고 화면을 남긴다.
+
+가짜 생성기로 백엔드를 띄우고, 두 사람이 가입해서 초대 링크로 친구가 되고, 불빛을 보내고,
+한 사람이 공부를 시작했을 때 다른 사람 화면에 상태가 바뀌는지 본다.
+
+사용법:
+    python scripts/qa/friends.py --tag desktop --width 1440 --height 900
+    python scripts/qa/friends.py --tag phone --width 390 --height 844
+
+결과는 qa-out/friends-<tag>/ 에 화면 그림과 findings.json으로 남는다. 문제가 있으면 종료 코드가 1이다.
+"""
+
+import argparse
+import asyncio
+import json
+import os
+import shutil
+import signal
+import sys
+import time
+from pathlib import Path
+
+from playwright.async_api import Page, async_playwright
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from walkthrough import BASE, CUT_OFF_JS, ROOT, start_servers  # noqa: E402
+
+PASSWORD = "pencil-1234"
+
+
+class Watch:
+    """화면 오류와 실패한 요청을 모은다."""
+
+    def __init__(self, out: Path):
+        self.out = out
+        self.findings: list[dict] = []
+
+    def attach(self, page: Page, who: str) -> None:
+        page.on("pageerror", lambda error: self.add("pageerror", who, str(error)))
+        page.on(
+            "console",
+            lambda message: message.type == "error" and self.add("console", who, message.text),
+        )
+        page.on(
+            "response",
+            lambda response: response.status >= 500 and self.add("http", who, f"{response.status} {response.url}"),
+        )
+
+    def add(self, kind: str, who: str, detail: str) -> None:
+        self.findings.append({"kind": kind, "who": who, "detail": detail})
+
+    async def shot(self, page: Page, name: str, who: str) -> None:
+        await page.wait_for_timeout(400)
+        await page.screenshot(path=str(self.out / f"{name}.png"), full_page=True)
+        overflow = await page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+        if overflow > 1:
+            self.add("overflow", who, f"{name}: {overflow}px")
+        cut = await page.evaluate(CUT_OFF_JS)
+        if cut:
+            self.add("cut-off", who, f"{name}: {cut}")
+
+
+async def signup(page: Page, email: str, name: str) -> None:
+    response = await page.request.post(
+        f"{BASE}/api/auth/signup", data={"email": email, "password": PASSWORD, "display_name": name}
+    )
+    assert response.ok, await response.text()
+
+
+async def run(tag: str, width: int, height: int) -> int:
+    out = ROOT / "qa-out" / f"friends-{tag}"
+    data = out / "server"
+    shutil.rmtree(out, ignore_errors=True)
+    data.mkdir(parents=True)
+    watch = Watch(out)
+    servers = start_servers(data)
+    stamp = int(time.time())
+    try:
+        async with async_playwright() as p:
+            browser = await p.chromium.launch(
+                executable_path=os.environ.get("QA_CHROME") or None,
+                args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"],
+            )
+            phone = width < 600
+            options = {"viewport": {"width": width, "height": height}, "has_touch": phone, "is_mobile": phone}
+            a = await (await browser.new_context(**options)).new_page()
+            b = await (await browser.new_context(**options)).new_page()
+            await a.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)
+            watch.attach(a, "A")
+            watch.attach(b, "B")
+
+            await a.goto(BASE)
+            await b.goto(BASE)
+            await signup(a, f"a-{stamp}@example.com", "공부왕")
+            await signup(b, f"b-{stamp}@example.com", "새벽반")
+
+            # A가 친구 화면을 열고 초대 링크를 복사한다.
+            await a.goto(f"{BASE}/friends")
+            await a.get_by_role("button", name="초대 링크 복사").click()
+            link = await a.evaluate("() => navigator.clipboard.readText()")
+            await watch.shot(a, "01-a-empty", "A")
+
+            # B가 링크를 열고 친구 신청을 보낸다.
+            await b.goto(link)
+            await b.get_by_role("button", name="친구 신청 보내기").wait_for()
+            await watch.shot(b, "02-b-invite", "B")
+            await b.get_by_role("button", name="친구 신청 보내기").click()
+            await b.get_by_text("친구 신청을 보냈어요.").wait_for()
+
+            # A가 신청을 받는다. 위쪽 메뉴에 새 소식이 보여야 한다.
+            await a.goto(BASE)
+            await a.locator(".nav-badge").wait_for()
+            await a.goto(f"{BASE}/friends")
+            await a.get_by_role("button", name="수락").wait_for()
+            await watch.shot(a, "03-a-request", "A")
+            await a.get_by_role("button", name="수락").click()
+            await a.get_by_text("이제 친구예요!").wait_for()
+
+            # B가 공부를 시작한다.
+            await b.goto(f"{BASE}/study")
+            await b.wait_for_timeout(1500)
+            await b.keyboard.press("Space")
+            await b.wait_for_timeout(1500)
+
+            # A가 불빛을 보낸다.
+            await a.reload()
+            await a.get_by_text("집중 중").first.wait_for()
+            await a.get_by_role("button", name="불빛 보내기").click()
+            await watch.shot(a, "04-a-cheer-picker", "A")
+            await a.get_by_role("button", name="같이 힘내자!").click()
+            await a.get_by_text("불빛을 보냈어요.").wait_for()
+            await watch.shot(a, "05-a-friends", "A")
+
+            # B가 받은 불빛을 본다.
+            await b.goto(f"{BASE}/friends")
+            await b.get_by_text("같이 힘내자!").wait_for()
+            await watch.shot(b, "06-b-friends", "B")
+
+            # B가 상태를 숨기면 A에게 비공개로 보인다.
+            await b.get_by_label("지금 공부 중인지, 쉬는 중인지").uncheck()
+            await b.get_by_label("오늘 공부한 시간과 목표").uncheck()
+            await b.wait_for_timeout(500)
+            await a.reload()
+            await a.get_by_text("상태 비공개").wait_for()
+            await watch.shot(a, "07-a-hidden", "A")
+            await browser.close()
+    except Exception as error:  # noqa: BLE001
+        watch.add("step-failed", "-", repr(error))
+    finally:
+        for server in servers:
+            try:
+                os.killpg(os.getpgid(server.pid), signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+
+    (out / "findings.json").write_text(json.dumps(watch.findings, ensure_ascii=False, indent=2))
+    for finding in watch.findings:
+        print(f"[{finding['kind']}] {finding['who']}: {finding['detail']}")
+    print(f"{len(watch.findings)}개 발견, 화면은 {out}")
+    return 1 if watch.findings else 0
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--tag", default="desktop")
+    parser.add_argument("--width", type=int, default=1440)
+    parser.add_argument("--height", type=int, default=900)
+    args = parser.parse_args()
+    sys.exit(asyncio.run(run(args.tag, args.width, args.height)))
