@@ -63,7 +63,7 @@ def signup(client, headers):
         code = signup_code(client, email)
         response = client.post(
             "/api/auth/signup",
-            json={"email": email, "password": password, "display_name": name, "code": code},
+            json={"email": email, "password": password, "display_name": name, "code": code, "agree_terms": True},
             headers=headers,
         )
         assert response.status_code == 201, response.text

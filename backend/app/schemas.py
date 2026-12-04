@@ -189,6 +189,8 @@ class SignupIn(BaseModel):
     display_name: str = Field(min_length=1, max_length=40)
     # 메일로 받은 6자리 인증 코드
     code: str | None = Field(default=None, max_length=12)
+    # 만 14세 이상이고, 이용약관과 개인정보처리방침에 동의했는지
+    agree_terms: bool = False
 
 
 class SignupCodeIn(BaseModel):

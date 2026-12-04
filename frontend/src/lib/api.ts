@@ -331,7 +331,7 @@ export const api = {
   },
 
   me: () => request<Me>('/api/auth/me'),
-  signup: (body: { email: string; password: string; display_name: string; code?: string }) =>
+  signup: (body: { email: string; password: string; display_name: string; code?: string; agree_terms: boolean }) =>
     request<Me>('/api/auth/signup', { method: 'POST', body: JSON.stringify(body) }),
   signupCode: (email: string) =>
     request<{ required: boolean; expires_in?: number }>('/api/auth/signup/code', {

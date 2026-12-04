@@ -9,7 +9,7 @@ export interface AuthValue {
   me: Me | null
   refresh: () => Promise<void>
   login: (email: string, password: string) => Promise<void>
-  signup: (email: string, password: string, displayName: string, code?: string) => Promise<void>
+  signup: (email: string, password: string, displayName: string, code: string | undefined, agree: boolean) => Promise<void>
   logout: () => Promise<void>
   deleteAccount: () => Promise<void>
 }

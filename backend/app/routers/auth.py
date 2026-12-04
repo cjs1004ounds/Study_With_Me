@@ -230,10 +230,17 @@ def signup(payload: SignupIn, response: Response, db: DbSession, client_id: Clie
     mode = email_signup_mode()
     if mode == "off":
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=EMAIL_SIGNUP_CLOSED)
+    if not payload.agree_terms:
+        raise HTTPException(status_code=400, detail="만 14세 이상인지와 약관 동의를 확인해 주세요.")
     _taken(db, email)
     if mode == "code":
         _check_code(db, email, payload.code)
-    user = User(email=email, password_hash=hash_password(payload.password), display_name=payload.display_name.strip())
+    user = User(
+        email=email,
+        password_hash=hash_password(payload.password),
+        display_name=payload.display_name.strip(),
+        terms_agreed_at=utcnow(),
+    )
     db.add(user)
     db.commit()
     token, expires = create_session(db, user)

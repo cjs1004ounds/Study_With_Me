@@ -12,7 +12,7 @@ EMAIL = "new@example.com"
 
 
 def signup(client, code, email=EMAIL):
-    body = {"email": email, "password": "pencil-1234", "display_name": "새내기", "code": code}
+    body = {"email": email, "password": "pencil-1234", "display_name": "새내기", "code": code, "agree_terms": True}
     return client.post("/api/auth/signup", json=body)
 
 
@@ -101,3 +101,21 @@ def test_email_signup_modes(client, monkeypatch, backend, required, mode):
     assert client.get("/api/auth/me").json()["email_signup"] == mode
     response = signup(client, None)
     assert response.status_code == (503 if mode == "off" else 201)
+
+
+def test_signup_needs_consent(client):
+    code = signup_code(client, EMAIL)
+    body = {"email": EMAIL, "password": "pencil-1234", "display_name": "새내기", "code": code}
+    response = client.post("/api/auth/signup", json=body)
+    assert response.status_code == 400 and "약관" in response.json()["detail"]
+    # 동의하지 않은 요청은 코드를 쓰지 않는다.
+    assert signup(client, code).status_code == 201
+
+
+def test_signup_records_consent_time(client):
+    from app.db import SessionLocal
+    from app.models import User
+
+    signup(client, signup_code(client, EMAIL))
+    with SessionLocal() as db:
+        assert db.query(User).filter_by(email=EMAIL).one().terms_agreed_at is not None

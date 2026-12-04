@@ -18,6 +18,7 @@ const AddFriendPage = lazy(() => import('./pages/AddFriendPage'))
 const RoomsPage = lazy(() => import('./pages/RoomsPage'))
 const RoomPage = lazy(() => import('./pages/RoomPage'))
 const JoinRoomPage = lazy(() => import('./pages/JoinRoomPage'))
+const LegalPage = lazy(() => import('./pages/LegalPage'))
 
 export default function App() {
   return (
@@ -37,6 +38,8 @@ export default function App() {
           <Route path="/rooms" element={<RoomsPage />} />
           <Route path="/rooms/join/:token" element={<JoinRoomPage />} />
           <Route path="/rooms/:roomId" element={<RoomPage />} />
+          <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+          <Route path="/terms" element={<LegalPage kind="terms" />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
