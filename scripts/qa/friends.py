@@ -83,7 +83,13 @@ async def run(tag: str, width: int, height: int) -> int:
             )
             phone = width < 600
             options = {"viewport": {"width": width, "height": height}, "has_touch": phone, "is_mobile": phone}
-            a = await (await browser.new_context(**options)).new_page()
+            a_context = await browser.new_context(**options)
+            if phone:
+                # 리눅스 크롬에는 공유 창이 없어서, 휴대폰처럼 공유 창이 있는 척하고 넘긴 내용을 남긴다.
+                await a_context.add_init_script(
+                    "navigator.share = (data) => { window.__shared = data; return Promise.resolve() }"
+                )
+            a = await a_context.new_page()
             b = await (await browser.new_context(**options)).new_page()
             await a.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)
             watch.attach(a, "A")
@@ -100,12 +106,19 @@ async def run(tag: str, width: int, height: int) -> int:
             link = await a.evaluate("() => navigator.clipboard.readText()")
             await watch.shot(a, "01-a-empty", "A")
 
+            if phone:
+                await a.get_by_role("button", name="초대 링크 보내기").click()
+                shared = await a.evaluate("() => window.__shared")
+                if not shared or shared.get("url") != link:
+                    watch.add("share", "A", f"공유 창에 넘긴 내용이 이상함: {shared}")
+
             # B가 링크를 열고 친구 신청을 보낸다.
             await b.goto(link)
             await b.get_by_role("button", name="친구 신청 보내기").wait_for()
             await watch.shot(b, "02-b-invite", "B")
             await b.get_by_role("button", name="친구 신청 보내기").click()
             await b.get_by_text("친구 신청을 보냈어요.").wait_for()
+            await watch.shot(b, "02b-b-outgoing", "B")
 
             # A가 신청을 받는다. 위쪽 메뉴에 새 소식이 보여야 한다.
             await a.goto(BASE)
@@ -152,6 +165,11 @@ async def run(tag: str, width: int, height: int) -> int:
             room_link = await a.evaluate("() => navigator.clipboard.readText()")
             room_url = a.url
             await watch.shot(a, "08-a-room-alone", "A")
+            if phone:
+                await a.get_by_role("button", name="초대 링크 보내기").click()
+                shared = await a.evaluate("() => window.__shared")
+                if not shared or shared.get("url") != room_link:
+                    watch.add("share", "A", f"공유 창에 넘긴 내용이 이상함: {shared}")
 
             # B가 링크로 신청하고 기다린다.
             await b.goto(room_link)

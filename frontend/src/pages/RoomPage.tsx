@@ -4,6 +4,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 
 import RoomTile from '../components/rooms/RoomTile'
 import Avatar from '../components/social/Avatar'
+import ShareButton from '../components/social/ShareButton'
 import { useAuth } from '../hooks/useAuth'
 import { api, ApiError, type Room } from '../lib/api'
 import { roomLink, setActiveRoomId, timeAgo, timeLeft } from '../lib/social'
@@ -43,9 +44,17 @@ export default function RoomPage() {
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') void load()
     }, REFRESH_MS)
+    // 다른 앱이나 탭에 갔다가 돌아오면 바로 다시 받아 온다.
+    const back = () => {
+      if (document.visibilityState === 'visible') void load()
+    }
+    document.addEventListener('visibilitychange', back)
+    window.addEventListener('focus', back)
     return () => {
       cancelled = true
       window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', back)
+      window.removeEventListener('focus', back)
     }
   }, [user, roomId])
 
@@ -166,6 +175,12 @@ export default function RoomPage() {
                   만료돼요.
                 </p>
                 <div className="room-invite-actions">
+                  <ShareButton
+                    title="램플링 공부방 초대"
+                    text={`램플링 공부방 "${room.name}"에서 같이 공부해요. 링크를 열고 들어가기 신청을 누르면 돼요.`}
+                    url={roomLink(room.invite.token)}
+                    label="초대 링크 보내기"
+                  />
                   <button type="button" className="button-secondary" onClick={() => void copy()}>
                     {copied ? <Check size={16} /> : <Copy size={16} />}
                     {copied ? '링크 복사함' : '링크 복사'}

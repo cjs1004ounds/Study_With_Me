@@ -15,14 +15,21 @@ export default function Layout() {
   useEffect(() => {
     if (!user) return
     let cancelled = false
-    api
-      .socialMe()
-      .then((social) => {
-        if (!cancelled) setNews(social.unread_cheers + social.incoming_requests)
-      })
-      .catch(() => undefined)
+    const check = () => {
+      if (document.visibilityState !== 'visible') return
+      api
+        .socialMe()
+        .then((social) => {
+          if (!cancelled) setNews(social.unread_cheers + social.incoming_requests)
+        })
+        .catch(() => undefined)
+    }
+    check()
+    // 다른 앱이나 탭에 갔다가 돌아왔을 때도 확인한다.
+    window.addEventListener('focus', check)
     return () => {
       cancelled = true
+      window.removeEventListener('focus', check)
     }
   }, [user, location.pathname])
   return (
