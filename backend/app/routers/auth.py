@@ -25,7 +25,14 @@ from ..generators import factory
 from ..models import Block, Character, Cheer, Friendship, Presence, StudySession, User, UserProfile
 from ..schemas import LoginIn, MeOut, ProviderOut, SignupIn, UsageOut, UserOut
 from ..social import leave_all_rooms
-from ..usage import created_today, login_is_locked, next_reset_at, record_login_failure, videos_this_month
+from ..usage import (
+    created_today,
+    login_is_locked,
+    next_reset_at,
+    record_login_failure,
+    videos_this_month,
+    videos_this_week,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -35,6 +42,16 @@ def _videos_left(db: Session) -> int | None:
     if not settings.paid_generation or not settings.monthly_video_limit:
         return None
     return max(0, settings.monthly_video_limit - videos_this_month(db))
+
+
+def _weekly_limit() -> int | None:
+    settings = get_settings()
+    return settings.weekly_video_limit if settings.paid_generation and settings.weekly_video_limit else None
+
+
+def _my_videos_left(db: Session, user: User) -> int | None:
+    limit = _weekly_limit()
+    return None if limit is None else max(0, limit - videos_this_week(db, user))
 
 
 def _me(db: Session, user: User | None) -> MeOut:
@@ -57,6 +74,8 @@ def _me(db: Session, user: User | None) -> MeOut:
             resets_at=next_reset_at(),
             source_kind=settings.source_kind,
             videos_left=_videos_left(db),
+            weekly_video_limit=_weekly_limit(),
+            my_videos_left=_my_videos_left(db, user),
             assistant=factory.has_buddy(),
         ),
     )

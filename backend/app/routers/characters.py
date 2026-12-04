@@ -25,7 +25,7 @@ from ..schemas import (
 )
 from ..serializers import character_out, character_summary
 from ..storage import private_key
-from ..usage import use_creation, use_line_rewrite, use_regeneration
+from ..usage import check_video_left, use_creation, use_line_rewrite, use_regeneration
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,8 @@ async def create_character(
         if not is_scene_shape(normalized[0].width, normalized[0].height):
             raise HTTPException(status_code=400, detail="가로로 긴 그림을 올려 주세요. (예: 1280x704)")
 
-    # 하루 생성 횟수를 넘으면 여기서 멈춘다. (이미지를 저장하기 전에 확인)
+    # 하루 생성 횟수를 넘었거나 영상을 더 만들 수 없으면 여기서 멈춘다. (이미지를 저장하고 그림을 그리기 전에 확인)
+    check_video_left(db, user)
     use_creation(db, user)
 
     character = Character(

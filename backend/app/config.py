@@ -100,6 +100,8 @@ class Settings(BaseSettings):
     regenerate_limit: int = 3
     # 돈이 드는 생성기(fal)를 쓸 때, 모든 사용자를 합쳐 한 달에 만들 수 있는 영상 묶음(공부+휴식) 수. 0이면 제한 없음.
     monthly_video_limit: int = 10
+    # 사용자마다 최근 7일 동안 만들 수 있는 영상 묶음 수 (다시 만들기 포함). 0이면 제한 없음.
+    weekly_video_limit: int = 0
     # 모델로 대사를 다시 쓰는 횟수 (사용자마다 하루). 넘으면 정해 둔 대사로 바꿔 준다.
     daily_line_rewrite_limit: int = 20
     # 공부하는 동안 캐릭터에게 말을 거는 횟수 (사용자마다 하루)

@@ -1,4 +1,6 @@
 fastapi>=0.115
+# FastAPI가 부르는 opentelemetry-api 1.46.0에서 get_logger 인자가 바뀌어 모든 요청이 실패한다. 고쳐진 판이 나올 때까지 묶어 둔다.
+opentelemetry-api<1.46
 uvicorn[standard]>=0.30
 gunicorn>=22
 SQLAlchemy>=2.0
