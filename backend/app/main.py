@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import models  # noqa: F401  테이블 등록
 from .config import get_settings
 from .db import init_db
-from .routers import auth, buddy, characters, files, friends, sessions
+from .routers import auth, buddy, characters, files, friends, rooms, sessions
 
 
 @asynccontextmanager
@@ -37,6 +37,7 @@ def create_app() -> FastAPI:
     app.include_router(buddy.router)
     app.include_router(sessions.router)
     app.include_router(friends.router)
+    app.include_router(rooms.router)
     app.include_router(files.router)
     return app
 

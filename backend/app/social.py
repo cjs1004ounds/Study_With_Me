@@ -15,6 +15,8 @@ from .models import (
     CharacterStatus,
     Friendship,
     Presence,
+    RoomMember,
+    StudyRoom,
     StudySession,
     User,
     UserProfile,
@@ -103,7 +105,7 @@ def today_seconds(db: Session, user_ids: list[str]) -> dict[str, int]:
     return totals
 
 
-def _as_utc(value: datetime | None) -> datetime | None:
+def as_utc(value: datetime | None) -> datetime | None:
     if value is None:
         return None
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value
@@ -113,12 +115,12 @@ def presence_out(presence: Presence | None, now: datetime | None = None) -> Pres
     now = now or utcnow()
     if presence is None:
         return PresenceOut(state="offline")
-    updated = _as_utc(presence.updated_at)
+    updated = as_utc(presence.updated_at)
     if presence.state not in LIVE_STATES or updated is None or now - updated > PRESENCE_STALE:
         return PresenceOut(state="offline")
     return PresenceOut(
         state=presence.state,
-        phase_started_at=_as_utc(presence.phase_started_at),
+        phase_started_at=as_utc(presence.phase_started_at),
         goal_minutes=presence.goal_minutes,
     )
 
@@ -177,3 +179,40 @@ def friend_ids(db: Session, user_id: str) -> list[str]:
         )
     ).all()
     return [row.addressee_id if row.requester_id == user_id else row.requester_id for row in rows]
+
+
+def seat_out(db: Session, user: User, presence: Presence | None, storage: Storage) -> AvatarOut | None:
+    """공부방에서 이 사람의 책상에 앉힐 램플링. 지금 같이 공부하는 램플링이 있으면 그것, 아니면 대표 램플링이다."""
+    if presence is not None and presence.character_id and presence_out(presence).state != "offline":
+        character = db.get(Character, presence.character_id)
+        if character is not None and character.owner_id == user.owner_key and character.status == CharacterStatus.READY:
+            summary = character_summary(character, storage)
+            return AvatarOut(
+                character_id=character.id, name=character.name, icon_url=summary.icon_url, cutout=summary.cutout
+            )
+        if presence.character_id == "demo":
+            return None
+    return avatar_out(db, user, db.get(UserProfile, user.id), storage)
+
+
+def hand_over_or_close(db: Session, room: StudyRoom) -> None:
+    """방장이 나간 방은 가장 먼저 들어온 사람에게 넘기고, 아무도 없으면 지운다."""
+    joined = sorted(
+        (member for member in room.members if member.status == "member"),
+        key=lambda member: as_utc(member.joined_at) or as_utc(member.created_at),
+    )
+    if joined:
+        room.host_id = joined[0].user_id
+    else:
+        db.delete(room)
+
+
+def leave_all_rooms(db: Session, user_id: str) -> None:
+    """탈퇴할 때 들어가 있던 공부방에서 모두 나간다."""
+    memberships = db.scalars(select(RoomMember).where(RoomMember.user_id == user_id)).all()
+    for membership in memberships:
+        room = membership.room
+        room.members.remove(membership)
+        if room.host_id == user_id:
+            hand_over_or_close(db, room)
+    db.flush()

@@ -39,7 +39,12 @@ export default function Layout() {
           <NavLink to="/characters/new">새 램플링</NavLink>
           <NavLink to="/stats">공부 기록</NavLink>
           {user && (
-            <NavLink to="/friends" className="nav-friends">
+            <NavLink
+              to="/friends"
+              className={({ isActive }) =>
+                `nav-friends ${isActive || location.pathname.startsWith('/rooms') ? 'active' : ''}`
+              }
+            >
               친구
               {news > 0 && location.pathname !== '/friends' && (
                 <span className="nav-badge" aria-label={`새 소식 ${news}개`}>

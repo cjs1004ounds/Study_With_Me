@@ -143,6 +143,38 @@ async def run(tag: str, width: int, height: int) -> int:
             await a.reload()
             await a.get_by_text("상태 비공개").wait_for()
             await watch.shot(a, "07-a-hidden", "A")
+
+            # A가 공부방을 만들고 초대 링크를 복사한다.
+            await a.goto(f"{BASE}/rooms")
+            await a.get_by_label("새 공부방").fill("기말고사 같이 달리기")
+            await a.get_by_role("button", name="만들기").click()
+            await a.get_by_role("button", name="링크 복사").click()
+            room_link = await a.evaluate("() => navigator.clipboard.readText()")
+            room_url = a.url
+            await watch.shot(a, "08-a-room-alone", "A")
+
+            # B가 링크로 신청하고 기다린다.
+            await b.goto(room_link)
+            await b.get_by_role("button", name="들어가기 신청").click()
+            await b.get_by_text("신청했어요.").wait_for()
+            await watch.shot(b, "09-b-join-waiting", "B")
+
+            # A가 수락하고, B는 기다리던 화면에서 방 안으로 들어온다.
+            await a.reload()
+            await a.get_by_role("button", name="수락").click()
+            await a.get_by_text("새벽반").first.wait_for()
+            await b.goto(room_url)
+            await b.get_by_role("button", name="여기서 공부하기").click()
+            # 앞에서 시작한 타이머가 이어서 돌고 있다.
+            await b.wait_for_timeout(2500)
+            await b.locator(".room-strip").wait_for()
+            await watch.shot(b, "10-b-study-strip", "B")
+
+            await a.reload()
+            await a.locator(".room-tile.is-focus").wait_for()
+            await watch.shot(a, "11-a-room-grid", "A")
+            await a.goto(f"{BASE}/rooms")
+            await watch.shot(a, "12-a-room-list", "A")
             await browser.close()
     except Exception as error:  # noqa: BLE001
         watch.add("step-failed", "-", repr(error))

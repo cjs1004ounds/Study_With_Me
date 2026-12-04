@@ -607,3 +607,397 @@
     padding-left: 0;
   }
 }
+
+/* 친구와 공부방 탭 */
+.social-tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+  margin-top: -6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-strong);
+}
+
+.social-tabs a {
+  padding: 6px 18px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.social-tabs a.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(59, 47, 42, 0.12);
+}
+
+/* 공부방 목록 */
+.rooms-page > p.muted {
+  margin: 0;
+}
+
+.room-create {
+  gap: 10px;
+}
+
+.room-create-row {
+  display: flex;
+  gap: 8px;
+}
+
+.room-create-row .text-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.room-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  padding: 18px 20px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.room-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.room-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 17px;
+}
+
+.room-card-people {
+  display: flex;
+}
+
+.room-card-people .avatar + .avatar {
+  margin-left: -8px;
+}
+
+.room-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.room-card-studying {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--glow-soft);
+  color: #8a5513;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+/* 공부방 안 */
+.room-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.room-page-head h1 {
+  margin: 0;
+}
+
+.room-page-head p {
+  margin: 4px 0 0;
+}
+
+.room-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.room-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.room-tile-scene {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+
+.room-tile-scene .room-viewport {
+  position: absolute;
+  inset: 0;
+}
+
+/* 자리를 비운 사람의 책상은 조금 어둡게 */
+.room-tile.is-offline .room-tile-scene {
+  filter: saturate(0.55) brightness(0.82);
+}
+
+.room-tile.is-focus {
+  border-color: #efd29f;
+  box-shadow: 0 0 0 3px rgba(231, 163, 62, 0.18);
+}
+
+.room-tile-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+}
+
+.room-tile-info > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.room-tile-info strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.room-tile-me,
+.room-tile-host {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--surface-strong);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.room-tile-host {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.room-tile-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.room-tile.is-focus .room-tile-status > span:first-child {
+  color: #a8681a;
+  font-weight: 600;
+}
+
+.room-tile.is-empty {
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 180px;
+  border-style: dashed;
+  background: transparent;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 16px;
+}
+
+.room-manage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.room-manage h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.room-manage .small {
+  margin: 0;
+}
+
+.room-invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.room-invite-actions .button-secondary {
+  height: 38px;
+  padding: 0 14px;
+}
+
+.room-page .small,
+.rooms-page .small {
+  margin: 0;
+}
+
+.room-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.room-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.room-waiting {
+  align-items: flex-start;
+}
+
+.room-waiting h1 {
+  margin: 0;
+}
+
+/* 공부 화면 위쪽의 공부방 */
+.study-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.room-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 4px 4px 14px;
+  border-radius: 999px;
+  background: rgba(30, 22, 18, 0.32);
+  backdrop-filter: blur(8px);
+  color: #fff;
+}
+
+.room-strip-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.room-strip-name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.room-strip-people {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.room-strip .avatar img {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.6);
+}
+
+.room-strip .avatar-state {
+  border-color: rgba(30, 22, 18, 0.6);
+}
+
+.room-strip-alone {
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.room-strip-close {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.room-strip-close:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+@media (max-width: 720px) {
+  .room-manage {
+    grid-template-columns: 1fr;
+  }
+
+  /* 좁은 화면에서는 공부 화면 위쪽 단추 줄이 꽉 차므로 그 아래에 둔다. */
+  .room-strip {
+    position: absolute;
+    top: calc(100% - 4px);
+    left: 12px;
+  }
+}
+
+@media (max-width: 560px) {
+  .room-grid {
+    gap: 8px;
+  }
+
+  .room-tile-info {
+    padding: 8px 10px;
+  }
+
+  .room-tile-info .avatar {
+    display: none;
+  }
+
+  .room-tile-info strong {
+    font-size: 14px;
+  }
+
+  .room-tile-status {
+    font-size: 12px;
+  }
+
+  .room-strip-name {
+    display: none;
+  }
+
+  .room-strip {
+    padding-left: 6px;
+  }
+}

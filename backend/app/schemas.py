@@ -336,3 +336,71 @@ class CheerOut(BaseModel):
     text: str | None
     created_at: UtcDatetime
     read: bool
+
+
+class RoomIn(BaseModel):
+    name: str = Field(min_length=1, max_length=30)
+
+    @field_validator("name")
+    @classmethod
+    def _strip_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("방 이름을 적어 주세요.")
+        return value
+
+
+class RoomMemberOut(BaseModel):
+    user: PublicUser
+    is_host: bool
+    # 지금 이 사람의 책상에 앉아 있는 램플링. 없으면 귤이다.
+    seat: AvatarOut | None = None
+    presence: PresenceOut
+    # 공개하지 않았으면 None
+    today_seconds: int | None = None
+
+
+class RoomRequestOut(BaseModel):
+    user: PublicUser
+    created_at: UtcDatetime
+
+
+class RoomInviteOut(BaseModel):
+    token: str
+    expires_at: UtcDatetime
+
+
+class RoomOut(BaseModel):
+    id: str
+    name: str
+    host_id: str
+    size: int
+    # member: 들어와 있음, pending: 방장의 수락을 기다림
+    my_status: Literal["member", "pending"]
+    members: list[RoomMemberOut]
+    # 방장에게만 보인다.
+    requests: list[RoomRequestOut] = []
+    invite: RoomInviteOut | None = None
+
+
+class RoomSummaryOut(BaseModel):
+    id: str
+    name: str
+    host: PublicUser
+    my_status: Literal["member", "pending"]
+    is_host: bool
+    members: list[PublicUser]
+    studying: int
+    requests: int
+    size: int
+
+
+class RoomPreviewOut(BaseModel):
+    """초대 링크를 연 사람에게 보여 주는 방 정보"""
+
+    id: str
+    name: str
+    host: PublicUser
+    member_count: int
+    size: int
+    my_status: Literal["none", "member", "pending"]

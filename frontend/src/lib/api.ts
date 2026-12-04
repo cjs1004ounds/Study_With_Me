@@ -268,6 +268,49 @@ export interface Cheer {
   read: boolean
 }
 
+export interface RoomMember {
+  user: PublicUser
+  is_host: boolean
+  /** 지금 이 사람의 책상에 앉아 있는 램플링. 없으면 귤이 */
+  seat: Avatar | null
+  presence: Presence
+  /** 공개하지 않았으면 null */
+  today_seconds: number | null
+}
+
+export interface Room {
+  id: string
+  name: string
+  host_id: string
+  size: number
+  my_status: 'member' | 'pending'
+  members: RoomMember[]
+  /** 방장에게만 온다. */
+  requests: { user: PublicUser; created_at: string }[]
+  invite: { token: string; expires_at: string } | null
+}
+
+export interface RoomSummary {
+  id: string
+  name: string
+  host: PublicUser
+  my_status: 'member' | 'pending'
+  is_host: boolean
+  members: PublicUser[]
+  studying: number
+  requests: number
+  size: number
+}
+
+export interface RoomPreview {
+  id: string
+  name: string
+  host: PublicUser
+  member_count: number
+  size: number
+  my_status: 'none' | 'member' | 'pending'
+}
+
 export const api = {
   health: async (timeoutMs = 2500): Promise<boolean> => {
     const controller = new AbortController()
@@ -393,4 +436,19 @@ export const api = {
     body: { state: PresenceState; phase_started_at: string | null; character_id: string; goal_minutes: number },
     keepalive = false,
   ) => request<void>('/api/presence', { method: 'PUT', body: JSON.stringify(body), keepalive }),
+
+  listRooms: () => request<RoomSummary[]>('/api/rooms'),
+  createRoom: (name: string) => request<Room>('/api/rooms', { method: 'POST', body: JSON.stringify({ name }) }),
+  getRoom: (id: string) => request<Room>(`/api/rooms/${id}`),
+  renewRoomInvite: (id: string) => request<Room>(`/api/rooms/${id}/invite`, { method: 'POST' }),
+  closeRoomInvite: (id: string) => request<Room>(`/api/rooms/${id}/invite`, { method: 'DELETE' }),
+  previewRoomInvite: (token: string) => request<RoomPreview>(`/api/rooms/join/${encodeURIComponent(token)}`),
+  requestRoomJoin: (token: string) =>
+    request<RoomPreview>(`/api/rooms/join/${encodeURIComponent(token)}`, { method: 'POST' }),
+  approveRoomMember: (id: string, userId: string) =>
+    request<Room>(`/api/rooms/${id}/members/${userId}/approve`, { method: 'POST' }),
+  removeRoomMember: (id: string, userId: string) =>
+    request<Room>(`/api/rooms/${id}/members/${userId}`, { method: 'DELETE' }),
+  leaveRoom: (id: string) => request<void>(`/api/rooms/${id}/leave`, { method: 'POST' }),
+  closeRoom: (id: string) => request<void>(`/api/rooms/${id}`, { method: 'DELETE' }),
 }

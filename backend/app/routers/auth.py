@@ -24,6 +24,7 @@ from ..deps import ClientId, CurrentUser, DbSession, RequiredUser, StorageDep
 from ..generators import factory
 from ..models import Block, Character, Cheer, Friendship, Presence, StudySession, User, UserProfile
 from ..schemas import LoginIn, MeOut, ProviderOut, SignupIn, UsageOut, UserOut
+from ..social import leave_all_rooms
 from ..usage import created_today, login_is_locked, next_reset_at, record_login_failure, videos_this_month
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -168,6 +169,7 @@ def delete_account(response: Response, db: DbSession, user: RequiredUser, storag
     db.execute(delete(Block).where(or_(Block.blocker_id == user.id, Block.blocked_id == user.id)))
     db.execute(delete(Presence).where(Presence.user_id == user.id))
     db.execute(delete(UserProfile).where(UserProfile.user_id == user.id))
+    leave_all_rooms(db, user.id)
     db.delete(user)
     db.commit()
     for key in keys:

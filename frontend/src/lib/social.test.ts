@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatCode, friendLink, goalRatio, normalizeCodeInput, timeAgo } from './social'
+import { formatCode, friendLink, goalRatio, normalizeCodeInput, roomLink, timeAgo, timeLeft } from './social'
 
 describe('social helpers', () => {
   it('splits a friend code', () => {
@@ -25,5 +25,12 @@ describe('social helpers', () => {
   it('takes a code out of what was pasted', () => {
     expect(normalizeCodeInput(' abcd-2345 ')).toBe('ABCD2345')
     expect(normalizeCodeInput('https://lampling.study/friends/add/ABCD2345')).toBe('ABCD2345')
+  })
+
+  it('builds a room link and says when it expires', () => {
+    expect(roomLink('abc_1', 'https://lampling.study')).toBe('https://lampling.study/rooms/join/abc_1')
+    const now = Date.parse('2026-12-05T10:00:00Z')
+    expect(timeLeft('2026-12-05T10:40:00Z', now)).toBe('40분 뒤')
+    expect(timeLeft('2026-12-06T09:30:00Z', now)).toBe('23시간 뒤')
   })
 })
