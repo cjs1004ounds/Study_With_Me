@@ -20,6 +20,7 @@
 import argparse
 import asyncio
 import json
+import re
 import os
 import shutil
 import signal
@@ -163,6 +164,12 @@ async def walk(w: Walk, sample_image: Path, email: str) -> None:
         await page.fill("input[type=email]", email)
         await page.fill("input[type=password]", "pencil-1234")
         await page.fill("input[placeholder*='이름으로']", "검사")
+        # 인증 코드를 받는다. 점검 서버는 메일을 보내지 않고 로그에 남기므로 거기서 꺼낸다.
+        await page.get_by_role("button", name="코드 받기").click()
+        await page.get_by_text("코드를 보냈어요").wait_for()
+        code = re.findall(r"가입 인증 코드는 (\d{6})", (w.out / "server" / "api.log").read_text())[-1]
+        await page.fill("input[autocomplete=one-time-code]", code)
+        await w.shot("31b-signup-code", full=True)
         await page.click("button[type=submit]")
         await page.wait_for_load_state("networkidle")
         await page.wait_for_timeout(800)

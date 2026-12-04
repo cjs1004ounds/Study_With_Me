@@ -1,4 +1,5 @@
 import os
+import re
 import tempfile
 from io import BytesIO
 
@@ -59,15 +60,26 @@ def signup(client, headers):
     """이메일로 가입해서 로그인한 상태를 만든다. TestClient가 쿠키를 기억한다."""
 
     def make(email="study@example.com", password="pencil-1234", name="공부왕"):
+        code = signup_code(client, email)
         response = client.post(
             "/api/auth/signup",
-            json={"email": email, "password": password, "display_name": name},
+            json={"email": email, "password": password, "display_name": name, "code": code},
             headers=headers,
         )
         assert response.status_code == 201, response.text
         return response.json()
 
     return make
+
+
+def signup_code(client, email):
+    """가입 인증 코드를 받아서 메일(테스트에서는 outbox)에서 꺼낸다."""
+    from app import mail
+
+    response = client.post("/api/auth/signup/code", json={"email": email})
+    assert response.status_code == 200, response.text
+    sent = next(item for item in reversed(mail.outbox) if item.to == email.strip().lower())
+    return re.search(r"\d{6}", sent.text).group()
 
 
 @pytest.fixture

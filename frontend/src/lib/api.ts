@@ -203,6 +203,8 @@ export interface Me {
   user: AuthUser | null
   providers: AuthProvider[]
   usage: Usage | null
+  /** 이메일 가입 방식. code: 메일로 받은 코드로 확인, open: 바로 가입, off: 받지 않음 */
+  email_signup?: 'code' | 'open' | 'off'
 }
 
 export interface Avatar {
@@ -329,8 +331,13 @@ export const api = {
   },
 
   me: () => request<Me>('/api/auth/me'),
-  signup: (body: { email: string; password: string; display_name: string }) =>
+  signup: (body: { email: string; password: string; display_name: string; code?: string }) =>
     request<Me>('/api/auth/signup', { method: 'POST', body: JSON.stringify(body) }),
+  signupCode: (email: string) =>
+    request<{ required: boolean; expires_in?: number }>('/api/auth/signup/code', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
   login: (body: { email: string; password: string }) =>
     request<Me>('/api/auth/login', { method: 'POST', body: JSON.stringify(body) }),
   logout: () => request<void>('/api/auth/logout', { method: 'POST' }),

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '../hooks/useAuth'
@@ -25,9 +25,38 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
+  const [code, setCode] = useState('')
+  // 인증 코드를 보낸 주소와, 다시 보낼 수 있을 때까지 남은 초
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null)
+  const [wait, setWait] = useState(0)
+  const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(() => ERROR_TEXT[params.get('error') ?? ''] ?? null)
 
+  useEffect(() => {
+    if (wait <= 0) return
+    const timer = window.setTimeout(() => setWait((left) => left - 1), 1000)
+    return () => window.clearTimeout(timer)
+  }, [wait])
+
   if (me?.user) return <Navigate to={next} replace />
+
+  const emailSignup = me?.email_signup ?? 'code'
+  const needsCode = mode === 'signup' && emailSignup === 'code'
+  const codeReady = codeSentTo === email.trim().toLowerCase()
+
+  const sendCode = async () => {
+    setSending(true)
+    setError(null)
+    try {
+      await api.signupCode(email.trim())
+      setCodeSentTo(email.trim().toLowerCase())
+      setWait(60)
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : '인증 코드를 보내지 못했어요.')
+    } finally {
+      setSending(false)
+    }
+  }
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
@@ -35,7 +64,7 @@ export default function LoginPage() {
     setError(null)
     try {
       if (mode === 'login') await login(email, password)
-      else await signup(email, password, name)
+      else await signup(email, password, name, needsCode ? code : undefined)
       navigate(next, { replace: true })
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : '로그인하지 못했어요.')
@@ -65,7 +94,11 @@ export default function LoginPage() {
         {providers.length > 0 && (
           <div className="auth-social">
             {providers.map((provider) => (
-              <a key={provider.id} className={`social-button is-${provider.id}`} href={api.oauthStartUrl(provider.id, next)}>
+              <a
+                key={provider.id}
+                className={`social-button is-${provider.id}`}
+                href={api.oauthStartUrl(provider.id, next)}
+              >
                 <span className="social-mark" aria-hidden="true">
                   {provider.id === 'kakao' ? <KakaoMark /> : <NaverMark />}
                 </span>
@@ -90,6 +123,38 @@ export default function LoginPage() {
               onChange={(event) => setEmail(event.target.value)}
             />
           </label>
+          {needsCode && (
+            <div className="auth-code">
+              <label>
+                <span>인증 코드</span>
+                <input
+                  className="text-input"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="[0-9]{6}"
+                  maxLength={6}
+                  required
+                  value={code}
+                  onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
+                  placeholder={codeReady ? '메일로 받은 6자리' : '먼저 코드를 받아 주세요'}
+                  disabled={!codeReady}
+                />
+              </label>
+              <button
+                type="button"
+                className="button-secondary"
+                disabled={sending || wait > 0 || !/^\S+@\S+\.\S+$/.test(email.trim())}
+                onClick={() => void sendCode()}
+              >
+                {wait > 0 ? `다시 받기 ${wait}초` : codeReady ? '다시 받기' : '코드 받기'}
+              </button>
+              {codeReady && (
+                <em className="field-hint">
+                  {codeSentTo}로 코드를 보냈어요. 10분 안에 넣어 주세요. 메일이 안 보이면 스팸함도 봐 주세요.
+                </em>
+              )}
+            </div>
+          )}
           <label>
             <span>비밀번호</span>
             <input
@@ -116,24 +181,34 @@ export default function LoginPage() {
               />
             </label>
           )}
-          <button type="submit" className="button-primary" disabled={busy || status !== 'ready'}>
+          <button
+            type="submit"
+            className="button-primary"
+            disabled={busy || status !== 'ready' || (needsCode && (!codeReady || code.length !== 6))}
+          >
             {busy ? '잠시만요' : mode === 'login' ? '로그인' : '가입하기'}
           </button>
         </form>
 
-        <p className="auth-switch">
-          {mode === 'login' ? '처음이라면' : '이미 가입했다면'}{' '}
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => {
-              setMode(mode === 'login' ? 'signup' : 'login')
-              setError(null)
-            }}
-          >
-            {mode === 'login' ? '이메일로 가입하기' : '로그인하기'}
-          </button>
-        </p>
+        {emailSignup === 'off' && mode === 'login' ? (
+          <p className="auth-switch muted">
+            이메일 가입은 지금 받지 않아요. 처음이라면 카카오나 네이버로 시작해 주세요.
+          </p>
+        ) : (
+          <p className="auth-switch">
+            {mode === 'login' ? '처음이라면' : '이미 가입했다면'}{' '}
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => {
+                setMode(mode === 'login' ? 'signup' : 'login')
+                setError(null)
+              }}
+            >
+              {mode === 'login' ? '이메일로 가입하기' : '로그인하기'}
+            </button>
+          </p>
+        )}
       </div>
     </section>
   )

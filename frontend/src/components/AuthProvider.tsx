@@ -55,8 +55,8 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       login: async (email, password) => {
         setMe(await api.login({ email, password }))
       },
-      signup: async (email, password, displayName) => {
-        setMe(await api.signup({ email, password, display_name: displayName }))
+      signup: async (email, password, displayName, code) => {
+        setMe(await api.signup({ email, password, display_name: displayName, code }))
       },
       logout: async () => {
         await api.logout()

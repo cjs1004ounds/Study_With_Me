@@ -1304,3 +1304,24 @@
   color: var(--text-muted);
   font-size: 12px;
 }
+
+/* 이메일 가입 인증 코드: 입력칸 옆에 코드 받기 단추 */
+.auth-code {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.auth-code .button-secondary {
+  height: 46px;
+  padding: 0 16px;
+  white-space: nowrap;
+}
+
+.auth-code .field-hint {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-style: normal;
+}

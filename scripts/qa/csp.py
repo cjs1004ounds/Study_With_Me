@@ -47,6 +47,8 @@ def start(data: Path) -> list[subprocess.Popen]:
         ANALYZER="heuristic",
         QUEUE_BACKEND="thread",
         FAKE_DELAY_SEC="0.3",
+        # 이 점검은 가입 과정을 보지 않으므로 인증 코드 없이 가입한다.
+        SIGNUP_EMAIL_CODE="false",
         PUBLIC_BASE_URL=BASE,
         CORS_ORIGINS=BASE,
     )
