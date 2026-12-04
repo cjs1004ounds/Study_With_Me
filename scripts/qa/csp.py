@@ -110,7 +110,7 @@ async def run() -> int:
             await page.wait_for_timeout(1500)
             response = await page.request.post(
                 f"{BASE}/api/auth/signup",
-                data={"email": "csp@example.com", "password": "pencil-1234", "display_name": "점검"},
+                data={"email": "csp@example.com", "password": "pencil-1234", "display_name": "점검", "agree_terms": True},
             )
             assert response.ok, await response.text()
 
@@ -128,7 +128,7 @@ async def run() -> int:
             await page.request.post(f"{BASE}/api/characters/{character_id}/generate")
             await page.wait_for_timeout(3000)
             pages = ["/", f"/characters/{character_id}", "/characters/new", "/study", "/stats", "/friends", "/rooms"]
-            for path in pages + ["/account", "/login"]:
+            for path in pages + ["/account", "/privacy", "/terms", "/login"]:
                 await page.goto(f"{BASE}{path}")
                 await page.wait_for_timeout(2500)
                 if path == "/study":

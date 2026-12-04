@@ -69,7 +69,7 @@ async def signup(page: Page, email: str, name: str, log: Path) -> None:
     code = re.findall(rf"to={re.escape(email)} .*?가입 인증 코드는 (\d{{6}})", log.read_text(), re.S)[-1]
     response = await page.request.post(
         f"{BASE}/api/auth/signup",
-        data={"email": email, "password": PASSWORD, "display_name": name, "code": code},
+        data={"email": email, "password": PASSWORD, "display_name": name, "code": code, "agree_terms": True},
     )
     assert response.ok, await response.text()
 

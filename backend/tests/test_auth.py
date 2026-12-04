@@ -26,7 +26,8 @@ def test_signup_logs_in_and_shows_usage(client, signup):
 def test_signup_rejects_duplicate_email(client, signup):
     signup()
     response = client.post(
-        "/api/auth/signup", json={"email": "STUDY@example.com", "password": "another-pass", "display_name": "둘"}
+        "/api/auth/signup",
+        json={"email": "STUDY@example.com", "password": "another-pass", "display_name": "둘", "agree_terms": True},
     )
     assert response.status_code == 409
 

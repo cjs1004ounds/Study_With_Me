@@ -117,6 +117,10 @@ async def walk(w: Walk, sample_image: Path, email: str) -> None:
     await w.shot("04-account-guest", full=True)
     await w.goto("/no-such-page")
     await w.shot("05-notfound")
+    await w.goto("/privacy")
+    await w.shot("06-privacy", full=True)
+    await w.goto("/terms")
+    await w.shot("07-terms", full=True)
 
     # 2. 기본 캐릭터와 공부
     await w.goto("/study")
@@ -169,6 +173,7 @@ async def walk(w: Walk, sample_image: Path, email: str) -> None:
         await page.get_by_text("코드를 보냈어요").wait_for()
         code = re.findall(r"가입 인증 코드는 (\d{6})", (w.out / "server" / "api.log").read_text())[-1]
         await page.fill("input[autocomplete=one-time-code]", code)
+        await page.get_by_label("만 14세 이상").check()
         await w.shot("31b-signup-code", full=True)
         await page.click("button[type=submit]")
         await page.wait_for_load_state("networkidle")

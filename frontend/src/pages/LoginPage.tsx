@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '../hooks/useAuth'
 import { api, ApiError } from '../lib/api'
@@ -30,6 +30,7 @@ export default function LoginPage() {
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null)
   const [wait, setWait] = useState(0)
   const [sending, setSending] = useState(false)
+  const [agree, setAgree] = useState(false)
   const [error, setError] = useState<string | null>(() => ERROR_TEXT[params.get('error') ?? ''] ?? null)
 
   useEffect(() => {
@@ -64,7 +65,7 @@ export default function LoginPage() {
     setError(null)
     try {
       if (mode === 'login') await login(email, password)
-      else await signup(email, password, name, needsCode ? code : undefined)
+      else await signup(email, password, name, needsCode ? code : undefined, agree)
       navigate(next, { replace: true })
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : '로그인하지 못했어요.')
@@ -105,6 +106,10 @@ export default function LoginPage() {
                 {provider.label}로 시작하기
               </a>
             ))}
+            <p className="auth-legal">
+              처음 시작하면 만 14세 이상이며 <Link to="/terms">이용약관</Link>과{' '}
+              <Link to="/privacy">개인정보처리방침</Link>에 동의하는 것으로 봐요.
+            </p>
             <p className="auth-divider">
               <span>또는 이메일로</span>
             </p>
@@ -181,10 +186,31 @@ export default function LoginPage() {
               />
             </label>
           )}
+          {mode === 'signup' && (
+            <label className="auth-agree">
+              <input type="checkbox" checked={agree} onChange={(event) => setAgree(event.target.checked)} required />
+              <span>
+                만 14세 이상이고,{' '}
+                <Link to="/terms" target="_blank">
+                  이용약관
+                </Link>
+                과{' '}
+                <Link to="/privacy" target="_blank">
+                  개인정보처리방침
+                </Link>
+                에 동의해요
+              </span>
+            </label>
+          )}
           <button
             type="submit"
             className="button-primary"
-            disabled={busy || status !== 'ready' || (needsCode && (!codeReady || code.length !== 6))}
+            disabled={
+              busy ||
+              status !== 'ready' ||
+              (needsCode && (!codeReady || code.length !== 6)) ||
+              (mode === 'signup' && !agree)
+            }
           >
             {busy ? '잠시만요' : mode === 'login' ? '로그인' : '가입하기'}
           </button>

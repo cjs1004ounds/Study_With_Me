@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import Settings, get_settings
-from .models import AuthSession, OAuthAccount, User
+from .models import AuthSession, OAuthAccount, User, utcnow
 
 COOKIE_NAME = "swm_session"
 STATE_COOKIE = "swm_oauth_state"
@@ -203,7 +203,8 @@ def user_for_profile(db: Session, profile: OAuthProfile) -> User:
     if account is not None:
         return account.user
     # 이메일이 같아도 다른 로그인 방식의 계정과 자동으로 합치지 않는다. (다른 사람의 계정을 가로채는 걸 막기 위해)
-    user = User(display_name=profile.name)
+    # 카카오, 네이버로 처음 시작할 때 로그인 화면에서 약관과 개인정보처리방침을 알린다.
+    user = User(display_name=profile.name, terms_agreed_at=utcnow())
     user.accounts.append(OAuthAccount(provider=profile.provider, provider_user_id=profile.provider_user_id))
     db.add(user)
     db.commit()

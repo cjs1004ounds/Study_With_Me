@@ -1,9 +1,10 @@
 import { CircleUserRound } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import { useAuth } from '../hooks/useAuth'
 import { api } from '../lib/api'
+import { OPERATOR } from '../lib/legal'
 
 export default function Layout() {
   const { me, status } = useAuth()
@@ -76,6 +77,13 @@ export default function Layout() {
       <main className="layout-main">
         <Outlet />
       </main>
+      <footer className="layout-footer">
+        <Link to="/terms">이용약관</Link>
+        <Link to="/privacy" className="is-strong">
+          개인정보처리방침
+        </Link>
+        <a href={`mailto:${OPERATOR.email}`}>문의</a>
+      </footer>
     </div>
   )
 }
