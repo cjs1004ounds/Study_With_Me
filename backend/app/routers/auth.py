@@ -1,11 +1,13 @@
 import contextlib
+import hashlib
+import hmac
 import secrets
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Cookie, HTTPException, Query, Response, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from ..auth import (
@@ -22,8 +24,9 @@ from ..auth import (
 from ..config import get_settings
 from ..deps import ClientId, CurrentUser, DbSession, RequiredUser, StorageDep
 from ..generators import factory
-from ..models import Block, Character, Cheer, Friendship, Presence, StudySession, User, UserProfile
-from ..schemas import LoginIn, MeOut, ProviderOut, SignupIn, UsageOut, UserOut
+from ..mail import MailError, mail_enabled, send_mail
+from ..models import Block, Character, Cheer, EmailCode, Friendship, Presence, StudySession, User, UserProfile, utcnow
+from ..schemas import LoginIn, MeOut, ProviderOut, SignupCodeIn, SignupIn, UsageOut, UserOut
 from ..social import leave_all_rooms
 from ..usage import (
     created_today,
@@ -58,8 +61,9 @@ def _me(db: Session, user: User | None) -> MeOut:
     settings = get_settings()
     providers = [ProviderOut(id=p.name, label=p.label) for p in PROVIDERS.values() if p.enabled(settings)]
     if user is None:
-        return MeOut(user=None, providers=providers, usage=None)
+        return MeOut(user=None, providers=providers, usage=None, email_signup=email_signup_mode())
     return MeOut(
+        email_signup=email_signup_mode(),
         user=UserOut(
             id=user.id,
             display_name=user.display_name,
@@ -125,11 +129,110 @@ def me(db: DbSession, user: CurrentUser):
     return _me(db, user)
 
 
+# 이메일 인증 코드
+CODE_TTL = timedelta(minutes=10)
+MAX_CODE_ATTEMPTS = 5
+CODE_RESEND_SECONDS = 60
+CODES_PER_HOUR = 5
+EMAIL_SIGNUP_CLOSED = "지금은 이메일로 가입할 수 없어요. 카카오나 네이버로 가입해 주세요."
+
+
+def email_signup_mode() -> str:
+    """code: 메일로 받은 코드로 확인, open: 바로 가입(점검용), off: 메일을 보낼 수 없어서 닫힘"""
+    if not get_settings().signup_email_code:
+        return "open"
+    return "code" if mail_enabled() else "off"
+
+
+def _code_hash(email: str, code: str) -> str:
+    return hashlib.sha256(f"{email}:{code}".encode()).hexdigest()
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+
+
+def _taken(db: Session, email: str) -> None:
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 가입한 이메일이에요.")
+
+
+@router.post("/signup/code")
+def send_signup_code(payload: SignupCodeIn, db: DbSession):
+    """가입할 이메일로 6자리 인증 코드를 보낸다."""
+    mode = email_signup_mode()
+    if mode == "off":
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=EMAIL_SIGNUP_CLOSED)
+    if mode == "open":
+        return {"required": False}
+    email = payload.email.strip().lower()
+    _taken(db, email)
+
+    now = utcnow()
+    recent = db.scalars(
+        select(EmailCode).where(EmailCode.email == email, EmailCode.created_at >= now - timedelta(hours=1))
+    ).all()
+    if any((now - _as_utc(row.created_at)).total_seconds() < CODE_RESEND_SECONDS for row in recent):
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="1분 뒤에 다시 받아 주세요.")
+    if len(recent) >= CODES_PER_HOUR:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="인증 코드를 너무 많이 받았어요. 한 시간 뒤에 다시 해 주세요.",
+        )
+    limit = get_settings().service_daily_mail_limit
+    sent_today = db.scalar(
+        select(func.count()).select_from(EmailCode).where(EmailCode.created_at >= now - timedelta(days=1))
+    )
+    if limit and (sent_today or 0) >= limit:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="오늘은 인증 메일을 더 보낼 수 없어요. 카카오나 네이버로 가입하거나 내일 다시 해 주세요.",
+        )
+
+    # 하루가 지난 코드는 지운다.
+    db.execute(delete(EmailCode).where(EmailCode.email == email, EmailCode.created_at < now - timedelta(days=1)))
+    code = f"{secrets.randbelow(10**6):06d}"
+    row = EmailCode(email=email, code_hash=_code_hash(email, code), expires_at=now + CODE_TTL)
+    db.add(row)
+    db.commit()
+    try:
+        send_mail(
+            email,
+            "[Lampling] 가입 인증 코드",
+            f"Lampling 가입 인증 코드는 {code} 입니다.\n"
+            f"{int(CODE_TTL.total_seconds() // 60)}분 안에 가입 화면에 넣어 주세요.\n\n"
+            "직접 요청하지 않았다면 이 메일은 지워 주세요. 코드를 넣지 않으면 가입되지 않아요.",
+        )
+    except MailError as exc:
+        db.delete(row)
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+    return {"required": True, "expires_in": int(CODE_TTL.total_seconds())}
+
+
+def _check_code(db: Session, email: str, code: str | None) -> None:
+    row = db.scalar(select(EmailCode).where(EmailCode.email == email).order_by(EmailCode.created_at.desc()))
+    if row is None or _as_utc(row.expires_at) <= utcnow() or row.attempts >= MAX_CODE_ATTEMPTS:
+        raise HTTPException(status_code=400, detail="인증 코드를 다시 받아 주세요.")
+    given = "".join(letter for letter in (code or "") if letter.isdigit())
+    if not hmac.compare_digest(row.code_hash, _code_hash(email, given)):
+        row.attempts += 1
+        db.commit()
+        left = MAX_CODE_ATTEMPTS - row.attempts
+        detail = f"인증 코드가 맞지 않아요. {left}번 더 넣어 볼 수 있어요." if left else "인증 코드를 다시 받아 주세요."
+        raise HTTPException(status_code=400, detail=detail)
+    db.execute(delete(EmailCode).where(EmailCode.email == email))
+
+
 @router.post("/signup", response_model=MeOut, status_code=status.HTTP_201_CREATED)
 def signup(payload: SignupIn, response: Response, db: DbSession, client_id: ClientId):
     email = payload.email.strip().lower()
-    if db.scalar(select(User).where(User.email == email)):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 가입한 이메일이에요.")
+    mode = email_signup_mode()
+    if mode == "off":
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=EMAIL_SIGNUP_CLOSED)
+    _taken(db, email)
+    if mode == "code":
+        _check_code(db, email, payload.code)
     user = User(email=email, password_hash=hash_password(payload.password), display_name=payload.display_name.strip())
     db.add(user)
     db.commit()

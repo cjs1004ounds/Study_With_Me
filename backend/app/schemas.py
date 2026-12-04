@@ -187,6 +187,12 @@ class SignupIn(BaseModel):
     email: str = Field(pattern=EMAIL_PATTERN, max_length=255)
     password: str = Field(min_length=8, max_length=128)
     display_name: str = Field(min_length=1, max_length=40)
+    # 메일로 받은 6자리 인증 코드
+    code: str | None = Field(default=None, max_length=12)
+
+
+class SignupCodeIn(BaseModel):
+    email: str = Field(pattern=EMAIL_PATTERN, max_length=255)
 
 
 class LoginIn(BaseModel):
@@ -226,6 +232,8 @@ class MeOut(BaseModel):
     user: UserOut | None
     providers: list[ProviderOut]
     usage: UsageOut | None
+    # 이메일 가입 방식. code: 메일로 받은 코드로 확인, open: 바로 가입, off: 이메일 가입을 받지 않음
+    email_signup: Literal["code", "open", "off"] = "code"
 
 
 def _utc(value: datetime | None) -> datetime | None:

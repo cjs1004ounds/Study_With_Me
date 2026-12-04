@@ -14,6 +14,7 @@ import argparse
 import asyncio
 import json
 import os
+import re
 import shutil
 import signal
 import sys
@@ -60,9 +61,15 @@ class Watch:
             self.add("cut-off", who, f"{name}: {cut}")
 
 
-async def signup(page: Page, email: str, name: str) -> None:
+async def signup(page: Page, email: str, name: str, log: Path) -> None:
+    # 인증 코드를 받는다. 점검 서버는 메일을 보내지 않고 로그에 남기므로 거기서 꺼낸다.
+    sent = await page.request.post(f"{BASE}/api/auth/signup/code", data={"email": email})
+    assert sent.ok, await sent.text()
+    await asyncio.sleep(0.3)
+    code = re.findall(rf"to={re.escape(email)} .*?가입 인증 코드는 (\d{{6}})", log.read_text(), re.S)[-1]
     response = await page.request.post(
-        f"{BASE}/api/auth/signup", data={"email": email, "password": PASSWORD, "display_name": name}
+        f"{BASE}/api/auth/signup",
+        data={"email": email, "password": PASSWORD, "display_name": name, "code": code},
     )
     assert response.ok, await response.text()
 
@@ -97,8 +104,8 @@ async def run(tag: str, width: int, height: int) -> int:
 
             await a.goto(BASE)
             await b.goto(BASE)
-            await signup(a, f"a-{stamp}@example.com", "공부왕")
-            await signup(b, f"b-{stamp}@example.com", "새벽반")
+            await signup(a, f"a-{stamp}@example.com", "공부왕", data / "api.log")
+            await signup(b, f"b-{stamp}@example.com", "새벽반", data / "api.log")
 
             # A가 친구 화면을 열고 초대 링크를 복사한다.
             await a.goto(f"{BASE}/friends")

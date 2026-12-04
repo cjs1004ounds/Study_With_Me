@@ -195,6 +195,67 @@ EC2 → 인스턴스 → `lampling` 선택 → 작업 → 보안 → **IAM 역�
 - 1년 이상 쓸 거라면 Savings Plans로 서버 요금을 줄일 수 있어요.
 - 예산 알림 메일이 오면 Billing → 청구서에서 어떤 항목인지 꼭 확인하세요.
 
+## 7. 메일 보내기 (이메일 가입 인증, AWS SES)
+
+이메일로 가입할 때 6자리 인증 코드를 메일로 보내요. 키는 만들지 않고, 서버의 IAM 역할(`lampling-ec2`)에 메일 보내기 권한만 더해요.
+설정을 마치기 전에는 `MAIL_BACKEND=disabled`라서 이메일 가입만 닫혀 있고, 카카오, 네이버 가입과 이메일 로그인은 그대로 돼요.
+
+### 7-1. 도메인 인증
+
+SES(리전 **서울 ap-northeast-2**) → **구성: 자격 증명** → **자격 증명 생성**
+
+1. 자격 증명 유형 **도메인**, 도메인 `lampling.study`
+2. **DKIM**: Easy DKIM, RSA 2048 그대로 → 생성
+3. 화면에 나오는 CNAME 기록 3개를 Porkbun → `lampling.study` → **DNS**에 그대로 추가해요. (이름은 `xxxx._domainkey` 부분만 넣어요)
+4. 몇 분에서 몇 시간 뒤 상태가 **확인됨**이 되면 끝이에요.
+
+받는 사람 메일함에서 스팸으로 덜 가게, 같은 DNS 화면에 아래도 추가하면 좋아요.
+
+| 종류 | 이름 | 값 |
+| --- | --- | --- |
+| TXT | `_dmarc` | `v=DMARC1; p=none;` |
+
+### 7-2. 아무에게나 보낼 수 있게 요청 (샌드박스 해제)
+
+처음 SES는 샌드박스라서, 인증한 주소에만 보낼 수 있어요. SES → **계정 대시보드** → **프로덕션 액세스 요청**
+
+- 메일 유형: **트랜잭션**
+- 웹 사이트 URL: `https://lampling.study`
+- 사용 사례 설명(영어로): `We send one-time verification codes to users who sign up with email on lampling.study, a study companion web service. Only users who request a code receive a mail. We limit codes to 1 per minute and 5 per hour per address, and 300 per day in total.`
+
+보통 하루 안에 답이 와요. 기다리는 동안 SES → 자격 증명에서 내 메일 주소를 하나 인증해 두면 그 주소로는 시험해 볼 수 있어요.
+
+### 7-3. 서버 역할에 권한 더하기
+
+IAM → 역할 → `lampling-ec2` → **권한 추가 → 인라인 정책 생성** → JSON에 아래를 붙여 넣고, 정책 이름 `lampling-mail`로 저장
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "ses:SendEmail",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": { "ses:FromAddress": "no-reply@lampling.study" }
+      }
+    }
+  ]
+}
+```
+
+### 7-4. 켜기
+
+`k8s/overlays/k3s/kustomization.yaml`에서 `MAIL_BACKEND=disabled`를 `MAIL_BACKEND=ses`로 바꾸고 적용해요.
+
+```bash
+kubectl apply -k k8s/overlays/k3s
+kubectl -n study-with-me rollout restart deploy/api
+```
+
+가입 화면에서 코드 받기를 눌러 메일이 오는지 확인해요. 안 오면 `kubectl -n study-with-me logs deploy/api --tail=50 | grep "mail failed"`로 이유를 봐요.
+
 ## 다음 단계
 
 서버에 접속했다면 [k8s/README.md](../k8s/README.md)의 "EC2에 배포하기"를 따라가요.

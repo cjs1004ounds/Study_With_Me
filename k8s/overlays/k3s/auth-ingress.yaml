@@ -30,3 +30,10 @@ spec:
                 name: api
                 port:
                   name: http
+          - path: /api/auth/signup/code
+            pathType: Exact
+            backend:
+              service:
+                name: api
+                port:
+                  name: http

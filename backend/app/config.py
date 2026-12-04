@@ -84,6 +84,15 @@ class Settings(BaseSettings):
     # 로그인 후 돌아갈 웹 주소. 운영에서는 PUBLIC_BASE_URL과 같다.
     frontend_url: str = "http://localhost:5173"
     session_days: int = 30
+
+    # 메일. ses(AWS SES로 보냄), console(로그에만 남김, 개발용), disabled(이메일 가입을 닫음)
+    mail_backend: str = "console"
+    mail_from: str = "Lampling <no-reply@lampling.study>"
+    ses_region: str = "ap-northeast-2"
+    # 이메일로 가입할 때 메일로 받은 인증 코드를 확인할지. 점검 스크립트에서만 끈다.
+    signup_email_code: bool = True
+    # 인증 메일을 보내는 수. 같은 주소에는 1분에 한 번, 한 시간에 5번, 서비스 전체로는 하루에 이만큼까지.
+    service_daily_mail_limit: int = 300
     # 운영(HTTPS)에서는 true로 둔다.
     cookie_secure: bool = False
     kakao_client_id: str | None = None

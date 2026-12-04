@@ -278,3 +278,17 @@ class RoomMember(Base):
     joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     room: Mapped[StudyRoom] = relationship(back_populates="members")
+
+
+class EmailCode(Base):
+    """이메일로 가입할 때 보내는 인증 코드. 코드 자체는 저장하지 않고 해시만 둔다."""
+
+    __tablename__ = "email_codes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    email: Mapped[str] = mapped_column(String(255), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # 틀린 횟수. 너무 많이 틀리면 그 코드는 더 쓸 수 없다.
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
