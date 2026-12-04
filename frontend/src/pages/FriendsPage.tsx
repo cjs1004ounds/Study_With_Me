@@ -5,6 +5,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import Avatar from '../components/social/Avatar'
 import FriendRow from '../components/social/FriendRow'
 import ProfileCard from '../components/social/ProfileCard'
+import SocialTabs from '../components/social/SocialTabs'
 import { useAuth } from '../hooks/useAuth'
 import {
   api,
@@ -116,6 +117,7 @@ export default function FriendsPage() {
   return (
     <section className="page friends-page">
       <h1>친구</h1>
+      <SocialTabs />
       {notice && (
         <p className="notice" role="status">
           {notice}

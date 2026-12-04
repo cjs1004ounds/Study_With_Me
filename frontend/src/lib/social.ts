@@ -32,3 +32,35 @@ export function normalizeCodeInput(value: string): string {
   const raw = fromLink ? fromLink[1] : value
   return raw.toUpperCase().replace(/[^A-Z0-9]/g, '')
 }
+
+/** 공부방 초대 링크 */
+export function roomLink(token: string, origin: string = window.location.origin): string {
+  return `${origin}/rooms/join/${token}`
+}
+
+/** 예) 23시간 뒤, 40분 뒤 */
+export function timeLeft(iso: string, now: number): string {
+  const minutes = Math.max(0, Math.floor((Date.parse(iso) - now) / 60_000))
+  if (minutes < 60) return `${minutes}분 뒤`
+  return `${Math.floor(minutes / 60)}시간 뒤`
+}
+
+const ACTIVE_ROOM_KEY = 'room.active'
+
+/** 공부 화면 위쪽에 같이 보여 줄 공부방. 공부방 화면에서 "여기서 공부하기"를 누르면 정해진다. */
+export function activeRoomId(): string | null {
+  try {
+    return window.localStorage.getItem(ACTIVE_ROOM_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function setActiveRoomId(id: string | null): void {
+  try {
+    if (id) window.localStorage.setItem(ACTIVE_ROOM_KEY, id)
+    else window.localStorage.removeItem(ACTIVE_ROOM_KEY)
+  } catch {
+    // 저장할 수 없으면 이번에만 쓴다.
+  }
+}

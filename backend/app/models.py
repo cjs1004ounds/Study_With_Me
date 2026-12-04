@@ -243,3 +243,38 @@ class Cheer(Base):
     day: Mapped[str] = mapped_column(String(10))
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class StudyRoom(Base):
+    """친구끼리 같이 공부하는 방. 초대 링크로 신청하고 방장이 수락해야 들어올 수 있다."""
+
+    __tablename__ = "study_rooms"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(30))
+    host_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # 초대 링크에 넣는 값. 새로 만들면 예전 링크는 쓸 수 없고, 비우면 링크로 신청할 수 없다.
+    invite_token: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True)
+    invite_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    members: Mapped[list["RoomMember"]] = relationship(
+        back_populates="room", cascade="all, delete-orphan", order_by="RoomMember.created_at"
+    )
+
+
+class RoomMember(Base):
+    """공부방에 들어온 사람과 들어오려고 신청한 사람. 방장이 수락하면 member가 된다."""
+
+    __tablename__ = "room_members"
+    __table_args__ = (UniqueConstraint("room_id", "user_id", name="uq_room_member"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    room_id: Mapped[str] = mapped_column(ForeignKey("study_rooms.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    # pending: 방장의 수락을 기다림, member: 들어옴
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    room: Mapped[StudyRoom] = relationship(back_populates="members")

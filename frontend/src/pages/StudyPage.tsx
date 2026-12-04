@@ -19,6 +19,7 @@ import Drawer from '../components/study/Drawer'
 import FinishDialog from '../components/study/FinishDialog'
 import MiniPlayer from '../components/study/MiniPlayer'
 import DecorPanel from '../components/room/DecorPanel'
+import RoomStrip from '../components/rooms/RoomStrip'
 import StudyScene from '../components/room/StudyScene'
 import SettingsPanel from '../components/study/SettingsPanel'
 import ShortcutHelp from '../components/study/ShortcutHelp'
@@ -390,10 +391,13 @@ export default function StudyPage({ character = DEMO_CHARACTER }: Props) {
       <div className="study-vignette" aria-hidden="true" />
 
       <header className="study-topbar">
-        <Link to="/" className="study-back" aria-label="나가기">
-          <ArrowLeft size={18} />
-          <span>{character.name}</span>
-        </Link>
+        <div className="study-topbar-left">
+          <Link to="/" className="study-back" aria-label="나가기">
+            <ArrowLeft size={18} />
+            <span>{character.name}</span>
+          </Link>
+          {auth.me?.user && <RoomStrip userId={auth.me.user.id} />}
+        </div>
 
         <div className="study-topbar-right">
           <div className="goal-pill" title="하루 목표">
