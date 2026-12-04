@@ -491,8 +491,9 @@
   padding: 6px 0;
 }
 
-.request-list.is-compact li span {
+.request-list.is-compact .request-name {
   flex: 1;
+  min-width: 0;
 }
 
 .request-list.is-compact .button-ghost {
@@ -1000,4 +1001,9 @@
   .room-strip {
     padding-left: 6px;
   }
+}
+
+.share-button {
+  height: 38px;
+  padding: 0 16px;
 }

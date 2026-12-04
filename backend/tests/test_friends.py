@@ -152,7 +152,9 @@ def test_cannot_cheer_a_stranger(client, users):
     assert client.post(f"/api/friends/{stranger}/cheer", json={}).status_code == 404
 
 
-def test_friend_sees_today_and_presence_unless_hidden(client, users, headers):
+def test_friend_sees_today_and_presence_unless_hidden(client, users, headers, monkeypatch):
+    # 자정 바로 뒤에 돌려도 30분 전 기록이 오늘에 들어가도록 오늘의 시작을 하루 앞으로 당긴다.
+    monkeypatch.setattr("app.social.today_start", lambda now=None: datetime.now(UTC) - timedelta(days=1))
     befriend(client, users)
     login(client, "friend@example.com")
     now = datetime.now(UTC)

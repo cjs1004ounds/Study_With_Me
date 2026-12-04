@@ -67,10 +67,18 @@ export default function FriendsPage() {
 
   useEffect(() => {
     if (!user) return
-    const timer = window.setInterval(() => {
+    const refresh = () => {
       if (document.visibilityState === 'visible') void loadFriends().catch(() => undefined)
-    }, REFRESH_MS)
-    return () => window.clearInterval(timer)
+    }
+    const timer = window.setInterval(refresh, REFRESH_MS)
+    // 다른 앱이나 탭에 갔다가 돌아오면 바로 다시 받아 온다.
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('focus', refresh)
+    }
   }, [user, loadFriends])
 
   if (status === 'loading') return null
@@ -237,7 +245,7 @@ export default function FriendsPage() {
                   {friends.outgoing.map((item) => (
                     <li key={item.id}>
                       <Avatar user={item.user} size={32} />
-                      <span>{item.user.display_name}</span>
+                      <span className="request-name">{item.user.display_name}</span>
                       <button
                         type="button"
                         className="button-ghost"
@@ -281,7 +289,7 @@ export default function FriendsPage() {
               <ul className="request-list is-compact">
                 {blocks.map((blocked) => (
                   <li key={blocked.id}>
-                    <span>{blocked.display_name}</span>
+                    <span className="request-name">{blocked.display_name}</span>
                     <button
                       type="button"
                       className="button-ghost"

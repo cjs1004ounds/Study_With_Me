@@ -5,6 +5,7 @@ import { api, ApiError, type CharacterSummary, type SocialMe } from '../../lib/a
 import { DEMO_CHARACTER } from '../../lib/characters'
 import { formatCode, friendLink } from '../../lib/social'
 import Avatar from './Avatar'
+import ShareButton from './ShareButton'
 
 interface Props {
   me: SocialMe
@@ -108,6 +109,12 @@ export default function ProfileCard({ me, characters, onChange }: Props) {
           <strong className="social-code-value">{formatCode(me.friend_code)}</strong>
         </div>
         <div className="social-code-actions">
+          <ShareButton
+            title="램플링 친구 초대"
+            text={`${me.display_name}님이 램플링에서 같이 공부하자고 초대했어요. 링크를 열면 바로 친구 신청을 보낼 수 있어요.`}
+            url={friendLink(me.friend_code)}
+            label="초대 링크 보내기"
+          />
           <button type="button" className="button-secondary" onClick={() => void copy('link')}>
             {copied === 'link' ? <Check size={16} /> : <Copy size={16} />}
             {copied === 'link' ? '링크 복사함' : '초대 링크 복사'}
